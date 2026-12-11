@@ -1,0 +1,622 @@
+\subsection{Tổng quan về phân tích từ vựng}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Bộ phân tích từ vựng (Scanner) là gì}
+    \begin{columns}
+        % Cột trái: Chứa hình, ảnh
+        \begin{column}{0.5\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                node distance=1.5cm,
+                every node/.style={draw, minimum width=3.5cm, minimum height=1cm, align=center},
+                highlight/.style={fill=green!40, thick},
+                arrow/.style={thick, ->, >=stealth}
+            ]
+        
+                % Các khối quá trình
+                \node [highlight, font=\bfseries] (scanner) {Phân tích từ vựng \\ (Scanner)};
+                \node [below of=scanner] (parser) {Phân tích cú pháp \\ (Parser)};
+                \node [below of=parser] (semantics) {Phân tích ngữ nghĩa \\ (Semantics Analyzer)};
+                \node [below of=semantics] (codegen) {Sinh mã \& tối ưu mã \\ (Code Gen. \& Code Opt.)};
+        
+                % Các mũi tên
+                \draw [arrow] (scanner) -- (parser);
+                \draw [arrow] (parser) -- (semantics);
+                \draw [arrow] (semantics) -- (codegen);
+        
+            \end{tikzpicture}
+        \end{column}
+        
+        \pause
+        % Cột phải: Chứa nội dung gạch đầu dòng
+        \begin{column}{0.5\textwidth}
+            \begin{itemize}
+                \item Trong một chương trình dịch, thành
+                phần thực hiện chức năng phân tích từ
+                vựng gọi là \textbf{\textcolor{blue}{Scanner}}.
+                \item Đây là pha đầu tiên trong compiler một
+                giai đoạn.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Sơ đồ hoạt động của bộ phân tích từ vựng}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.8\textheight]{img/sec1/figure1.png}
+    \end{figure}
+\end{frame}
+
+\begin{frame}[t]{Tương tác giữa bộ phân tích từ vựng và bộ phân tích cú pháp}
+    \vspace{-2mm}
+    \begin{figure}[h]
+        \centering
+        \raisebox{1cm}{\includegraphics[width=0.8\textwidth]{img/sec1/figure2.png}}
+    \end{figure}
+    \pause
+    \vspace{-5mm}
+    \begin{itemize}
+        \item 1. \textbf{Parser} yêu cầu token tiếp theo từ \textbf{Scanner} (get next token).
+        \item 2. \textbf{Chương trình nguồn} được đưa vào \textbf{Scanner} để xử lý.
+        \item 3. \textbf{Scanner} gửi token đã phân tích cho \textbf{Parser} để phân tích cú pháp.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Nhiệm vụ chính của 1 bộ phân tích từ vựng}
+    \large
+    \begin{itemize}
+        %\pause
+        \item Bỏ qua các ký tự vô nghĩa như: dấu trống, dấu cách, tab, ký tự xuống dòng, khối chú thích.
+        \pause
+        \item Phát hiện các ký tự không hợp lệ.
+        \pause
+        \item Phát hiện các token cần thiết:
+        \begin{itemize}
+            \item Từ khóa (keywords).
+            \item Số (number).
+            \item Định danh (identifier).
+            \item Hằng ký tự (character).
+            \item Ký hiệu đặc biệt (special symbol).
+            \item \dots
+        \end{itemize}
+        \pause
+        \item Chuyển lần lượt các từ tố được phát hiện cho bộ phân tích cú pháp
+    \end{itemize}
+\end{frame}
+%__________End of subsection 1__________
+
+\subsection{Luật và ký hiệu trong ngôn ngữ KPL}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Luật từ vựng}
+    \large
+    \begin{itemize}
+        \item Chỉ cho phép số nguyên không dấu, giá trị không được vượt quá hằng \textbf{\texttt{INT\_MAX} (\texttt{\#include\textless limits.h\textgreater})}.
+        \item Định danh bao gồm chữ cái (hoa + thường), chữ số, bắt đầu bằng chữ cái, độ dài không vượt quá 15. Phân biệt chữ hoa, chữ thường.
+        \item Từ khóa không phân biệt chữ hoa, chữ thường.
+        \item Chỉ cho phép hằng ký tự, là 1 ký tự in được, bao trong cặp dấu nháy đơn.
+        \item Ngôn ngữ không sử dụng hằng xâu ký tự.
+        \item Dấu $-$ chỉ được dung cho phép trừ, không phải phép đảo dấu.
+        \item Phép so sánh khác biểu thị bằng != (Chấm than bằng).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Các ký tự hợp lệ của ngôn ngữ KPL}
+    \large
+    \begin{itemize}
+        \item Chữ cái (letter): \texttt{a-z, A-Z, \_}
+        \pause
+        \item Chữ số (digit): \texttt{0-9}
+        \pause
+        \item Các ký hiệu đặc biệt: \texttt{`+`, `-`, `*`, `/`, `>`, `<`, `!`, `=`, `[space]`, `[comma]`, `.`, `:`, `;`, `'`, `(`, `)`}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Các từ tố (Token) trong ngôn ngữ KPL}
+    \begin{itemize}
+        \item Từ khóa (keywords): \texttt{PROGRAM, CONST, TYPE, VAR, PROCEDURE, FUNCTION, BEGIN, END, ARRAY, OF, INTEGER, CHAR, CALL, IF, ELSE, WHILE, DO, FOR, TO}
+        \pause
+        \item Toán tử (operators): \texttt{:=} (assign)
+        \texttt{+} (addition), \texttt{-} (subtraction), \texttt{*} (multiplication), \texttt{/} (division),
+        \texttt{=} (comparison of equality), \texttt{!=} (comparison of difference),
+        \texttt{>} (comparison of greaterness), \texttt{<} (comparison of lessness),
+        \texttt{>=} (comparison of greaterness or equality), \texttt{<=} (comparison of lessness or equality)
+        \pause
+        \item Ký hiệu đặc biệt (special symbols): \texttt{;} (semicolon), \texttt{.} (period), \texttt{:} (colon), \texttt{,} (comma), \texttt{(} (left parenthesis), \texttt{)} (right parenthesis), \texttt{'} (single quote)
+        \pause
+        \item Và:
+        \begin{itemize}
+            \item Cặp ký hiệu \texttt{(.} và \texttt{.)} dùng để đánh dấu chỉ mục của mảng.
+            \item Cặp ký hiệu \texttt{(*} và \texttt{*)} dùng để đánh dấu điểm bắt đầu và điểm kết thúc của một khối chú thích.
+        \end{itemize}    
+        \pause
+        \item Ngoài ra, còn có: \textcolor{blue}{định danh, số, hằng ký tự}
+    \end{itemize}
+\end{frame}    
+%__________End of subsection 2__________
+
+\subsection{Phương pháp phân tích từ vựng và xây dựng bộ phân tích từ vựng}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Nhận dạng các từ tố (Token) của KPL}
+    \large
+    \begin{itemize}
+        \item Các token của KPL tạo nên một \textbf{ngôn ngữ chính quy} và có thể mô tả bởi một \textbf{biểu thức chính quy}.
+        \item Chúng có thể nhận dạng bằng một \textbf{automat hữu hạn đơn định}.
+    \end{itemize}
+    \pause
+    $\Rightarrow$ \textbf{Bộ phân tích từ vựng là một automat hữu hạn đơn định.}
+\end{frame}
+
+\begin{frame}[t]{Automat để nhận dạng các token của KPL}
+    \begin{columns}
+        \begin{column}{0.6\textwidth}
+            \begin{figure}[h]
+                \centering
+                \vspace{-0.7cm}
+                \includegraphics[height=0.91\textheight]{img/sec1/figure3.png}
+            \end{figure}
+        \end{column}
+
+        \begin{column}{0.4\textwidth}
+            \begin{itemize}
+                \item Mỗi khi hoàn tất nhận dạng một token, automat sẽ chuyển lại về trạng thái 0
+                \item Khi có lỗi xảy ra (gặp ký tự ngoài bảng chữ cái,…), automat sẽ thông báo lỗi
+            \end{itemize}
+        \end{column}         
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Xây dựng Scanner - cấu trúc của project}
+    \centering
+    \renewcommand{\arraystretch}{1.3} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|c|l|l|}
+        \hline
+        \textbf{STT} & \textbf{Tên tệp} & \textbf{Nội dung} \\
+        \hline
+        1 & Makefile & Project \\
+        \hline
+        2 & scanner.c & Tệp chính \\
+        \hline
+        3 & reader.h, reader.c & Đọc mã nguồn \\
+        \hline
+        4 & charcode.h, charcode.c & Phân loại ký tự \\
+        \hline
+        5 & token.h, token.c & Phân loại và nhận dạng token, từ khóa \\
+        \hline
+        6 & error.h, error.c & Thông báo lỗi \\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[fragile]{Xây dựng Scanner - reader} % Chú ý: phải có [fragile] thì mới hiện được code trong slide
+    \begin{lstlisting}
+// Doc mot ky tu tu stream vao
+int readChar(void);
+// Open input stream
+int openInputStream(char *fileName);
+// Close input stream
+void closeInputStream(void);
+// Chi so dong lineNo, cot colNo
+int lineNo, colNo;
+// Ky tu hien tai
+int currentChar;
+    \end{lstlisting}
+\end{frame}   
+
+\begin{frame}[t]{Xây dựng Scanner - charcode}
+    \large
+    \begin{itemize}
+        \item charcode.c định nghĩa một bảng charCodes ánh xạ từng ký tự trong bảng mã ASCII vào một trong các CharCode được định nghĩa
+        \item charcode.h định nghĩa các hằng CharCode
+        \pause
+        \item \alert{Lưu ý: Lệnh đọc ký tự \texttt{getc()} có thể trả về mã EOF có giá trị nguyên là -1, nằm ngoài bảng mã ASCII}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - charcode}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+typedef enum {
+    CHAR_SPACE, // Khoang trang
+    CHAR_LETTER, // Chu cai
+    CHAR_DIGIT, // Chu so
+    CHAR_PLUS, // +
+    CHAR_MINUS, // -
+    CHAR_TIMES, // *
+    CHAR_SLASH, // /
+    CHAR_LT, // <
+    CHAR_GT, // >
+    CHAR_EXCLAIMATION, // !
+    CHAR_EQ, // =
+    CHAR_COMMA, // ,
+    CHAR_PERIOD, // .
+    CHAR_COLON, // :
+    CHAR_SEMICOLON, // ;
+    CHAR_SINGLEQUOTE, // '
+    CHAR_LPAR, // (
+    CHAR_RPAR, // )
+    CHAR_UNKNOWN // Ky tu ngoai bang
+} CharCode;
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - token (1/2)}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+typedef enum {
+    TK_NONE, // Dai dien cho mot loi
+    TK_IDENT, // Dinh danh
+    TK_NUMBER, // So
+    TK_CHAR, // Hang ky tu
+    TK_EOF, // Ket thuc chuong trinh
+
+    // Cac tu khoa
+    KW_PROGRAM, KW_CONST, KW_TYPE, KW_VAR,
+    KW_INTEGER, KW_CHAR, KW_ARRAY, KW_OF,
+    KW_FUNCTION, KW_PROCEDURE,
+    KW_BEGIN, KW_END, KW_CALL,
+    KW_IF, KW_THEN, KW_ELSE,
+    KW_WHILE, KW_DO, KW_FOR, KW_TO,
+
+    // Cac ky hieu dac biet
+    SB_SEMICOLON, SB_COLON, SB_PERIOD, SB_COMMA,
+    SB_ASSIGN, SB_EQ, SB_NEQ, SB_LT, SB_LE, SB_GT, SB_GE,
+    SB_PLUS, SB_MINUS, SB_TIMES, SB_SLASH,
+    SB_LPAR, SB_RPAR, SB_LSEL, SB_RSEL
+} TokenType;
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - token (2/2)}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+// Cau truc du lieu luu tru cua mot token
+typedef struct {
+    char string[MAX_IDENT_LEN + 1];
+    int lineNo, colNo;
+    TokenType tokenType;
+    int value;
+} Token;
+
+// Kiem tra xem mot xau co phai la tu khoa hay khong
+TokenType checkKeyword(char *string);
+
+// Tao mot token moi voi kieu va vi tri
+Token* makeToken(TokenType tokenType, int lineNo, int colNo);
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - error}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+// Danh sach cac loi trong qua trinh phan tich tu vung
+typedef enum {
+    ERR_ENDOFCOMMENT,
+    ERR_IDENTTOOLONG,
+    ERR_NUMBERTOOLONG,
+    ERR_INVALIDCHARCONSTANT,
+    ERR_INVALIDSYMBOL
+} ErrorCode;
+
+// Cac thong bao loi
+#define ERM_ENDOFCOMMENT "End of comment expected!"
+#define ERM_IDENTTOOLONG "Identification too long!"
+#define ERM_NUMBERTOOLONG "Value of integer number exceeds the range!"
+#define ERM_INVALIDCHARCONSTANT "Invalid const char!"
+#define ERM_INVALIDSYMBOL "Invalid symbol!"
+
+// Ham thong bao loi
+void error(ErrorCode err, int lineNo, int colNo);
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - file xử lý chính}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+int main(int argc, char * argv[]) {
+    if (argc <= 1) {
+        printf("parser: no input file.\n");
+        return -1;
+    }
+
+    /*
+    memset(str, '\0', MAX_IDENT_LEN);
+    memset(int_max, '\0', MAX_IDENT_LEN);
+    itoa(INT_MAX, int_max, 10);
+    printf("%s\n", int_max);
+    printf("%d\n", INT_MAX);
+    */
+    if (scan(argv[1]) == IO_ERROR) {
+        printf("Can\'t read input file!\n");
+    }
+    return 0;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - file xử lý chính}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+// Phat hien tung token trong chuong trinh nguon. 
+// Sau khi tra ve mot token, quay lai trang thai 0
+int scan(char *fileName) {
+Token *token;
+if (openInputStream(fileName) == IO_ERROR)
+    return IO_ERROR;
+    token = getToken();
+
+    while (token->tokenType != TK_EOF) {
+        printToken(token);
+        free(token);
+        state = 0;
+        token = getToken();
+    }
+
+    free(token);
+    closeInputStream();
+    return IO_SUCCESS;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - file xử lý chính}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+void printToken(Token * token) {
+    printf("%d-%d:", token -> lineNo, token -> colNo);
+    switch (token -> tokenType) {
+        case TK_NONE:
+            printf("TK_NONE\n");
+            break;
+        // ...
+
+        case KW_PROGRAM:
+            printf("KW_PROGRAM\n");
+            break;
+        // ...
+
+        case SB_SEMICOLON:
+            printf("SB_SEMICOLON\n");
+            break;
+        // ...
+    }
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - file xử lý chính}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+// Doc mot token tinh tu vi tri hien tai
+Token* getToken(void) {
+    Token *token;
+    switch(state) {
+        case 0:
+            if (currentChar == EOF) state =1;
+            else
+            switch (charCodes[currentChar]) {
+                case CHAR_SPACE:
+                    state = 2; break;
+                case CHAR_LETTER:
+                    ln=lineNo;
+                    cn=colNo;
+                    state = 3;
+                    break;
+                case CHAR_DIGIT:
+                    state = 7;
+                    break;
+                case CHAR_PLUS:
+                    state = 12;
+                    break;
+// ...
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - hàm getToken - từ tố chỉ gồm 1 ký tự}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+case 0:
+    // ...
+case CHAR_PLUS:
+    state = 9;
+    break;
+    // ...
+case 9:
+    readChar();
+    return makeToken(SB_PLUS, lineNo, colNo-1);
+    \end{lstlisting}
+    \vspace{-2mm}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.4\textheight]{img/sec1/figure4.png}
+    \end{figure}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - hàm getToken - từ tố gồm 2 ký tự}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+case 13:
+    readChar();
+    if (charCodes[currentChar] == CHAR_EQ) state = 14; 
+    else state =15;
+    return getToken();
+case 14:
+    readChar();
+    return makeToken(SB_LE, lineNo, colNo-1);
+case 15:
+    return makeToken(SB_LT, lineNo, colNo-1);
+    \end{lstlisting}
+    \vspace{-2mm}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.4\textheight]{img/sec1/figure5.png}
+    \end{figure}
+\end{frame}
+
+\begin{frame}[t]{Xây dựng Scanner - hàm getToken - định danh và từ khóa}
+    \large
+    \begin{itemize}
+        \item Dùng hàm \texttt{checkKeyword}. Khi hàm này return về \texttt{TK\_NONE} nghĩa là xâu cần phải kiểm tra là định danh.
+        \item Có thể không dùng các trạng thái 5 và 6 (\texttt{status = 5}, \texttt{status = 6}) mà return từ trạng thái 4 (\texttt{status = 4}).
+        \pause
+        \item \alert{Chú ý rằng danh mục từ khóa dùng \textbf{chữ hoa}}
+    \end{itemize}
+    \pause
+    $\Rightarrow$ \textbf{\color{blue}{Làm sao để từ khóa không phân biệt chữ hoa/chữ thường ?!}}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - hàm getToken - đoán nhận số}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+typedef struct {
+    char string[MAX_IDENT_LEN + 1];
+    int lineNo, colNo;
+    TokenType tokenType;
+    int value;
+} Token;
+    \end{lstlisting}
+    \large
+    \begin{itemize}
+        \pause
+        \item \texttt{value} là giá trị của số, nếu là số nguyên thì giá trị này sẽ được lưu trữ.
+        \item Chuyển xâu ký tự thành số bằng hàm \texttt{atoi} (Trong thư viện \texttt{stdlib.h})
+        \pause
+        \item Giới hạn số: từ $\mathsf{0 \to 2^{31} - 1}$:
+        \begin{itemize}
+            \item Không có quá 10 chữ số (sau khi bỏ các chữ số 0 bên trái)
+            \item Nếu có đúng 10 chữ số thì về xâu ký tự là nhỏ hơn xâu chuyển đổi từ \texttt{INT\_MAX} (trong thư viện \texttt{limits.h})
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Xây dựng Scanner - hàm getToken - đoán nhận hằng ký tự}
+    \Large
+    \textbf{Cho Automat như hình dưới đây:}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.6\textheight]{img/sec1/figure6.png}
+    \end{figure}
+    \textbf{Ta cần phải xử lý như thế nào ?!}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - hàm getToken - đoán nhận hằng ký tự}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+case 31:
+    readChar();
+    if (currentChar == EOF) state = 34;
+    else if (isprint(currentChar)) state = 32;
+    else state = 34;
+    return getToken();
+case 32:
+    c = currentChar;
+    readChar();
+    if (charCodes[currentChar] == CHAR_SINGLEQUOTE) state = 33;
+    else state = 34;
+    return getToken();
+case 33:
+    token = makeToken(TK_CHAR, lineNo, colNo-1);
+    token->string[0] = c;
+    token->string[1] = '\0';
+    readChar();
+    return token;
+case 34:
+    error(ERR_INVALIDCHARCONSTANT, lineNo, colNo-2);
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Xây dựng Scanner - hàm getToken - bỏ qua chú thích}
+    \Large
+    \textbf{Cho Automat như hình dưới đây:}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.6\textheight]{img/sec1/figure7.png}
+    \end{figure}
+    \textbf{Ta cần phải xử lý như thế nào ?!}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng Scanner - hàm getToken - bỏ qua chú thích}
+    \scriptsize
+    \vspace{-2mm}
+    \begin{lstlisting}
+case 35: // Doc dau (, doan nhan SB_LSEL, SB_LPAR hoac bo qua khoi chu thich
+    ln = lineNo;
+    cn = colNo;
+    readChar();
+    if (currentChar == EOF)
+        state=41; // SB_LPAR
+    else
+        switch (charCodes[currentChar]) {
+            case CHAR_PERIOD:   // SB_LSEL
+                state = 36;
+                break;
+            case CHAR_TIMES:    // Comment
+                state = 38;
+            break;
+            default : state = 41;   // SB_LPAR
+        }
+    return getToken();
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Đầu vào, đầu ra của bộ phân tích từ vựng (Scanner)}
+    \footnotesize
+    \vspace{12mm}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            {\LARGE \textbf{Input:}} 
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            {\LARGE \textbf{Output:}}
+        \end{column}
+    \end{columns}
+    \pause
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{lstlisting}[basicstyle=\ttfamily\color{black}]
+Program Example1; (* Example 1*)
+Begin
+End. (* Example1*)
+            \end{lstlisting}
+        \end{column}
+        \pause
+        \begin{column}{0.5\textwidth}
+            \begin{lstlisting}[basicstyle=\ttfamily\color{black}]
+1-1:KW_PROGRAM
+1-9:TK_IDENT(Example1)
+1-17:SB_SEMICOLON
+2-1:KW_BEGIN
+3-1:KW_END
+3-4:SB_PERIOD
+            \end{lstlisting}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Nhiệm vụ}
+    \Large
+    Hãy hoàn thiện các hàm sau trong \texttt{scanner.c}:
+    \begin{itemize}
+        \item \texttt{Token* getToken(void)}
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,1787 @@
+\subsection{Tổng quan về phân tích ngữ nghĩa}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Bộ phân tích ngữ nghĩa (Semantic Analyzer) là gì}
+    \begin{columns}
+        % Cột trái: Chứa hình, ảnh
+        \begin{column}{0.5\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                node distance=1.5cm,
+                every node/.style={draw, minimum width=3.5cm, minimum height=1cm, align=center},
+                highlight/.style={fill=green!40, thick},
+                arrow/.style={thick, ->, >=stealth}
+            ]
+        
+                % Các khối quá trình
+                \node (scanner) {Phân tích từ vựng \\ (Scanner)};
+                \node [below of=scanner] (parser) {Phân tích cú pháp \\ (Parser)};
+                \node [below of=parser, highlight, font=\bfseries] (semantics) {Phân tích ngữ nghĩa \\ (Semantics Analyzer)};
+                \node [below of=semantics] (codegen) {Sinh mã \& tối ưu mã \\ (Code Gen. \& Code Opt.)};
+        
+                % Các mũi tên
+                \draw [arrow] (scanner) -- (parser);
+                \draw [arrow] (parser) -- (semantics);
+                \draw [arrow] (semantics) -- (codegen);
+        
+            \end{tikzpicture}
+        \end{column}
+        
+        \pause
+        % Cột phải: Chứa nội dung gạch đầu dòng
+        \begin{column}{0.5\textwidth}
+            \begin{itemize}
+                \item Trong một chương trình dịch, nhiệm vụ phân tích ngữ nghĩa được thực hiện bởi bộ phân tích ngữ nghĩa \textbf{\textcolor{blue}{(Semantic Analyzer)}}.
+                \pause
+                \item Có những yêu cầu khác ngoài cấu trúc ngữ pháp:
+                \begin{itemize}
+                    \item "x"\ là tên một biến hay một hàm?
+                    \item "x"\ đã được định nghĩa chưa? Nếu có thì nó định nghĩa ở đâu?
+                    \item Biểu thức "a+b"\ có nhất quán về kiểu hay không?
+                    \item ...
+                \end{itemize}
+                \pause
+                \item Bộ phân tích ngữ nghĩa làm rõ những câu hỏi như trên.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Nhiệm vụ chính của 1 bộ phân tích ngữ nghĩa}
+    \large
+    \begin{itemize}
+        %\pause
+        \item Quản lý thông tin về các định danh (identifier) trong chương trình:
+        \begin{itemize}
+            \item Hằng (Constant).
+            \item Biến (Variable).
+            \item Kiểu người dùng tự định nghĩa (User-defined type (type)).
+            \item Các chương trình con (Subprograms).
+            \begin{itemize}
+                \item Hàm (Function).
+                \item Thủ tục (Procedure).
+            \end{itemize}
+        \end{itemize}
+        \pause
+        \item Kiểm tra một số luật ngữ nghĩa:
+        \begin{itemize}
+            \item Phạm vi định danh.
+            \item Nhất quán kiểu.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+%__________End of subsection 1__________
+
+\subsection{Bảng ký hiệu}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Bảng ký hiệu - tổng quan (1/2)}
+    \Large
+    Bảng ký hiệu dùng để lưu trữ thông tin về các định danh trong chương trình và các thuộc tính của chúng.
+    \normalsize
+    \pause
+    \begin{itemize}
+        \item Hằng (Constants): \{tên (name), kiểu (type), giá trị (value)\},
+        \item Kiểu người dùng tự định nghĩa (Types): \{tên (name), kiểu thực tế (actual type)\},
+        \item Biến (Variables): \{tên (name), kiểu (type), phạm vi (scope)\},
+        \item Hàm (Functions): \{tên (name), kiểu trả về (return type), danh sách tham số hình thức (parameters), các định danh trong khai báo địa phương (local declarations)\},
+        \item Thủ tục (Procedures): \{tên (name), danh sách tham số hình thức (parameters), các định danh trong khai báo địa phương (local declarations)\}.
+        \item Các tham số hình thức (parameters): \{tên (name), kiểu (type), tham biến/tham trị (call by value/call by reference)\}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Bảng ký hiệu - tổng quan (2/2)}
+    \Large
+    Khi gặp một định danh trong chương trình:
+    \pause
+    \begin{itemize}
+        \item Gặp trong giai đoạn khai báo
+        \begin{itemize}
+            \item Đưa tên và các thông tin tương ứng vào bảng
+            \item Ví dụ: \textbf{\texttt{Const MAX = 10;}} \\
+            $\Rightarrow$ Đưa \textbf{\texttt{MAX}} vào bảng ký hiệu của phạm vi tương ứng với kiểu đối tượng là \textbf{Constant}, kiểu là \textbf{integer}, giá trị là \textbf{\texttt{10}}
+        \end{itemize}
+        \pause
+        \item Gặp trong câu lệnh
+        \begin{itemize}
+            \item Đọc thông tin ra để sử dụng
+            \begin{itemize}
+                \item Phân tích ngữ nghĩa: Sử dụng \textbf{đúng mục đích không?} \\
+                $\rightarrow$ Ví dụ: \texttt{\textbf{Const MAX = 10; MAX := 20;}} \textbf{\alert{$\Rightarrow$ Sử dụng sai mục đích!}}
+                \item Sinh mã: Kích thước \textbf{bộ nhớ cấp phát cho tên (name)} \\
+                $\rightarrow$ Ví dụ: \textbf{\texttt{int} $\leftarrow$ 4 bytes, \texttt{char} $\leftarrow$ 1 bytes}
+            \end{itemize}
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Bảng ký hiệu trong ngôn ngữ KPL}
+    \vspace{-2mm}
+    \begin{itemize}
+        \item Trong chương trình dịch KPL, bảng ký hiệu được biểu diễn theo \textbf{cấu trúc phân cấp.}
+        \pause
+        \item Ví dụ: Lập bảng ký hiệu cho chương trình KPL sau:
+    \end{itemize}
+    \begin{columns}
+        % Cột trái: Chứa code
+        \begin{column}{0.5\textwidth}
+            \centering
+            \scriptsize
+            \begin{lstlisting}[keywordstyle=\color{black}, commentstyle=\color{black}]
+(* Chuong trinh test *)
+PROGRAM test;
+CONST c = 100;
+TYPE t = Integer;
+VAR v : t;
+FUNCTION f(x : t) : t;
+    VAR y : t;
+    BEGIN
+        y := x + 1;
+        f := y;
+    END;
+(* Chuong trinh chinh *)
+BEGIN
+    v := 1;
+    WriteI(f(v));
+END. (*Ket thuc*)
+            \end{lstlisting}
+        \end{column}
+        
+        \pause
+        % Cột phải: Chứa hình bảng ký hiệu
+        \begin{column}{0.5\textwidth}
+            \centering
+            \footnotesize
+            \begin{forest}
+                for tree={
+                    grow'=0, % Tăng trưởng theo chiều ngang
+                    child anchor=west, % Mũi tên chỉ ở hướng tây của con
+                    parent anchor=south, % Mũi tên cha bắt đầu từ phía nam
+                    anchor=west, % 
+                    calign=first, % Canh lề theo node đầu tiên
+                    edge path={
+                        \noexpand\path [draw, \forestoption{edge}]
+                        (!u.south west) +(20pt,0) |- node{} (.child anchor)\forestoption{edge label};
+                    },
+                    before typesetting nodes={ % Trước khi vẽ node
+                    if n=1 % Nếu là node đầu tiên
+                        {insert before={[,phantom]}} % Thêm node ảo để căn chỉnh
+                        {} % Ngược lại không làm gì
+                    },
+                    fit=band, % Căn chỉnh các node theo băng
+                    edge+={-},
+                    l sep=-35pt, % Khoảng cách giữa các node
+                    s sep=9pt, % Khoảng cách giữa các nhánh
+                    draw,
+                    fill=green!80,
+                    minimum height=1em,
+                    inner sep=4pt,
+                    font=\ttfamily\bfseries,
+                }
+                [test : PR0GRAM
+                    [c: C0NST = 100]
+                    [t: TYPE = INT]
+                    [v: VAR: INT]
+                    [f: FUNC: INT $\rightarrow$ INT
+                        [x: PAR: INT]
+                        [y: VAR: INT]
+                    ]
+                ]
+            \end{forest}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Xây dựng bảng ký hiệu cho KPL}
+    \large
+    \begin{itemize}
+        \item Khởi tạo và giải phóng
+        \pause
+        \item Thêm thông tin vào bảng ký hiệu thông qua các khai báo:
+        \begin{itemize}
+            \item Khai báo hằng (Constants)
+            \item Khai báo biến (Variables)
+            \item Khai báo kiểu (Types)
+            \item Khai báo chương trình con: 
+            \begin{itemize}
+                \item Hàm (Functions)
+                \item Thủ tục (Procedures)
+            \end{itemize}
+            \item Khai báo tham số (Parameters)
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng bảng ký hiệu - Các thành phần chính (1/2)}
+    \vspace{-2mm}
+    Xây dựng "thân"\ bảng ký hiệu (C/C++):
+    \pause
+    \begin{columns}
+        % Cột trái: Chứa code
+        \begin{column}{0.6\textwidth}
+            \centering
+            \footnotesize
+            \begin{lstlisting}
+// Bang ky hieu
+struct SymTab_ {
+    // Chuong trình chinh
+    Object* program;
+
+    // Pham vi hien tai
+    Scope* currentScope;
+
+    // Cac doi tuong toan cuc (Thuong la ham da duoc dinh nghia san)
+    /* 
+     * O KPL, co 5 doi tuong toan cuc:
+     * Ham doc: ReadI, ReadC
+     * Ham ghi: WriteI, WriteC, WriteLn
+    */
+    ObjectNode *globalObjectList;
+}
+            \end{lstlisting}
+        \end{column}
+        % Cột phải: Chứa hình biểu diễn ô thân bảng ký hiệu
+        \begin{column}{0.4\textwidth}
+            Mô phỏng bảng ký hiệu:
+            \vskip 1.5cm
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=3cm, minimum height=0.9cm, anchor=west, text=black, font=\normalsize\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\normalsize\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+
+            % Các dòng trong symtable
+            \node[box, align=left, bkgcoloring] (p) at (0,0) {program};
+            \node[box, below=0pt of p, align=left, bkgcoloring] (s) {currentScope};
+            \node[box, below=0pt of s, align=left, bkgcoloring] (g) {globalObjList};
+
+            % Viền ngoài
+            \draw[thick, draw=black] (p.north west) rectangle (g.south east);
+
+            % Nhãn bên phải
+            \node[labelstyle, right=0.4cm of p] (l1) {Object};
+            \node[labelstyle, right=0.4cm of s] (l2) {Scope};
+            \node[labelstyle, right=0.4cm of g] (l3) {ObjectNode};
+
+            % Mũi tên mặc định
+            \draw[arrow] ([xshift=-3mm]p.east) -- (l1.west);
+            \draw[arrow] ([xshift=-3mm]s.east) -- (l2.west);
+            \draw[arrow] ([xshift=-3mm]g.east) -- (l3.west);
+
+            % Nhãn dưới
+            \node[below=6pt of g.south, font=\bfseries\large] {Symtable};
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xây dựng bảng ký hiệu - Các thành phần chính (2/2)}
+    \vspace{-2mm}
+    Xây dựng "bộ"\ quản lý phạm vi của một block (C/C++):
+    \pause
+    \begin{columns}
+        % Cột trái: Chứa code
+        \begin{column}{0.6\textwidth}
+            \centering
+            \small
+            \begin{lstlisting}
+// Pham vi cua mot block
+struct Scope_ {
+    //Danh sach cac doi tuong trong block
+    ObjectNode *objList;
+
+    // Ham, thu tuc, chuong trinh tuong ung block
+    Object *owner;
+    // Pham vi bao ngoai
+    struct Scope_ *outer;
+};
+
+            \end{lstlisting}
+        \end{column}
+        % Cột phải: Chứa hình biểu diễn ô thân bảng ký hiệu
+        \begin{column}{0.4\textwidth}
+            \vskip 1cm
+            Mô phỏng scope:
+            \vskip 1cm
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=3cm, minimum height=0.9cm, anchor=west, text=black, font=\normalsize\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\normalsize\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+
+            % Các dòng trong symtable
+            \node[box, align=left, bkgcoloring] (obj) at (0,0) {objList};
+            \node[box, below=0pt of obj, align=left, bkgcoloring] (own) {owner};
+            \node[box, below=0pt of own, align=left, bkgcoloring] (out) {outer};
+
+            % Viền ngoài
+            \draw[thick, draw=black] (obj.north west) rectangle (out.south east);
+
+            % Nhãn bên phải
+            \node[labelstyle, right=0.4cm of obj] (l1) {ObjectNode};
+            \node[labelstyle, right=0.4cm of own] (l2) {Object};
+            \node[labelstyle, right=0.4cm of out] (l3) {Scope};
+
+            % Mũi tên mặc định
+            \draw[arrow] ([xshift=-3mm]obj.east) -- (l1.west);
+            \draw[arrow] ([xshift=-3mm]own.east) -- (l2.west);
+            \draw[arrow] ([xshift=-3mm]out.east) -- (l3.west);
+
+            % Nhãn dưới
+            \node[below=6pt of out.south, font=\bfseries\large] {Scope};
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Xây dựng bảng ký hiệu - Những điều cần ghi nhớ}
+    \Large
+    \begin{itemize}
+        \item Bảng ký hiệu ghi nhớ block hiện đang duyệt trong biến \texttt{currentScope}
+        \pause
+        \item Mỗi khi dịch một hàm hay thủ tục, phải cập nhật giá trị của \texttt{currentScope} \\
+        $\rightarrow$ \texttt{void enterBlock(Scope* scope);}
+        \pause
+        \item Mỗi khi kết thúc duyệt một hàm hay thủ tục phải chuyển lại \texttt{currentScope} ra block bên ngoài \\
+        $\rightarrow$ \texttt{void exitBlock(void);}
+        \pause
+        \item Đăng ký một đối tượng vào block hiện tại \\
+        $\rightarrow$ \texttt{void declareObject(Object* obj);}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Lối vào của bảng ký hiệu: đối tượng (Object)}
+    Khai báo các cấu trúc của đối tượng (C/C++)
+    \begin{columns}
+        \begin{column}{0.35\textwidth}
+            Phân loại ký hiệu:
+            \footnotesize
+            \begin{lstlisting}
+enum ObjectKind {
+    OBJ_CONSTANT,
+    OBJ_VARIABLE,
+    OBJ_TYPE,
+    OBJ_FUNCTION,
+    OBJ_PROCEDURE,
+    OBJ_PARAMETER,
+    OBJ_PROGRAM
+}                
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.65\textwidth}
+            \vskip 4mm
+            Thuộc tính của đối tượng trên bảng ký hiệu
+            \footnotesize
+            \begin{lstlisting}
+struct Object_ {
+    char name[MAX_IDENT_LEN];
+    enum ObjectKind kind;
+    union {
+        ConstantAttributes* constAttrs;
+        VariableAttributes* varAttrs;
+        TypeAttributes* typeAttrs;
+        FunctionAttributes* funcAttrs;
+        ProcedureAttributes* procAttrs;
+        ProgramAttributes* progAttrs;
+        ParameterAttributes* paramAttrs;
+    };
+}
+            \end{lstlisting}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Đối tượng - Mô phỏng ví dụ}
+    \begin{tikzpicture}[
+        box/.style={draw, minimum width=2.2cm, minimum height=0.6cm, anchor=west, text=black, font=\small\bfseries},
+        bkgcoloring/.style={fill=green!10, thick},
+        labelstyle/.style={font=\bfseries\small\itshape},
+        arrow/.style={->, thick, line width=2.5pt, draw=blue}
+    ]
+
+    % --- Bảng Object ---
+    \node[box, align=left, bkgcoloring] (n) at (0,0) {name};
+    \node[box, below=0pt of n, align=left, bkgcoloring] (k) {kind};
+    \node[box, below=0pt of k, align=left, bkgcoloring] (a) {…..Attrs};
+    \draw[thick, draw=black] (n.north west) rectangle (a.south east);
+    \node[below=3pt of a.south, font=\bfseries\normalsize] {Object};
+
+    % --- Danh sách Attributes bên phải ---
+    \node[align=left, right=2.5cm of a.east, anchor=west, font=\sffamily\small] (attrlist) {
+        ConstantAttributes\\
+        VariableAttributes;\\
+        TypeAttributes\\
+        FunctionAttributes\\
+        ProcedureAttributes\\
+        ProgramAttributes\\
+        ParameterAttributes
+    };
+    \draw[thick, draw=black] (attrlist.north west) rectangle (attrlist.south east);
+
+    \draw[arrow] ([xshift=-3mm]a.east) -- (attrlist.west);
+
+    % --- Bảng ObjectNode ---
+    \node[box, align=left, bkgcoloring, right=7cm of n] (objn) {object};
+    \node[box, below=0pt of objn, align=left, bkgcoloring] (nxt) {next};
+    \draw[thick, draw=black] (objn.north west) rectangle (nxt.south east);
+    \node[below=3pt of nxt.south, font=\bfseries\normalsize] {ObjectNode};
+
+    % --- Mũi tên từ object → Object
+    \node[labelstyle, right=0.5cm of objn] (l1) {Object};
+    \draw[arrow] ([xshift=-3mm]objn.east) -- (l1.west);
+
+    % --- Mũi tên từ next → ObjectNode
+    \node[labelstyle, right=0.5cm of nxt] (l2) {ObjectNode};
+    \draw[arrow] ([xshift=-3mm]nxt.east) -- (l2.west);
+    \end{tikzpicture}
+
+    \pause
+    \vskip 3mm
+    Ví dụ: Đối tượng \textbf{\texttt{Program HEDSPI}}
+    \vskip 5mm
+    \begin{tikzpicture}[
+        box/.style={draw, minimum width=2.2cm, minimum height=0.6cm, anchor=west, text=black, font=\small\bfseries},
+        bkgcoloring/.style={fill=green!10, thick},
+        labelstyle/.style={font=\bfseries\small\itshape},
+        arrow/.style={->, thick, line width=2.5pt, draw=blue}
+    ]
+    
+    % Khối Object
+    \node[box, align=left, minimum width=3.2cm, bkgcoloring, font=\ttfamily] (hs) at (0,0) {<< HEDSPI >>};
+    \node[box, below=0pt of hs, minimum width=3.2cm, align=left, bkgcoloring, font=\ttfamily] (objp) {OBJ\_PROGRAM};
+    \node[box, below=0pt of objp, minimum width=3.2cm, align=left, bkgcoloring] (pa) {progAttrs};
+    \draw[thick, draw=black] (hs.north west) rectangle (pa.south east); % Viền
+    \node[below=4pt of pa.south, font=\bfseries\normalsize] {Object}; % Chú thích
+
+    % Khối ProgAttr
+    \node[box, align=left, bkgcoloring, right=2cm of objp] (sc) {Scope};
+    \draw[thick, draw=black] (sc.north west) rectangle (sc.south east); % Viền
+    \node[below=4pt of sc.south, font=\bfseries\normalsize] {ProgAttr}; % Chú thích
+
+    % Khối Scope
+    \node[box, align=left, bkgcoloring, right=6cm of hs] (objl) {objList};
+    \node[box, below=0pt of objl, align=left, bkgcoloring] (own) {owner};
+    \node[box, below=0pt of own, align=left, bkgcoloring] (out) {outer};
+    \draw[thick, draw=black] (objl.north west) rectangle (out.south east);
+    \node[below=4pt of out.south, font=\bfseries\normalsize] {Scope};
+
+    % Mũi tên đi từ khối Object đến khối ProgAttr (Gấp khúc 3 đoạn)
+    \node[coordinate, right=1cm of objp] (tmp1) {};
+    \draw[arrow] ([xshift=-3mm]pa.east) -| (tmp1) -- (sc.west);
+    % Mũi tên đi từ khối ProgAttr đến khối Scope (Gấp khúc 3 đoạn)
+    \node[coordinate, right=5cm of hs] (tmp2) {};
+    \draw[arrow] ([xshift=-3mm]sc.east) -| (tmp2) -- (objl.west);
+
+    % Mũi tên từ Scope đến các nhãn
+    \node[labelstyle, right=0.5cm of objl] (l12) {ObjectNode};
+    \draw[arrow] ([xshift=-3mm]objl.east) -- (l12.west);
+    \node[labelstyle, right=0.5cm of own] (l22) {Object};
+    \draw[arrow] ([xshift=-3mm]own.east) -- (l22.west);
+    \node[labelstyle, right=0.5cm of out] (l32) {Scope};
+    \draw[arrow] ([xshift=-3mm]out.east) -- (l32.west);
+
+    \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thuộc tính của đối tượng (1/2)}
+    \vspace{-2mm}
+    \begin{columns}
+        \begin{column}{0.4\textwidth}
+            Xây dựng thuộc tính (C/C++)
+            \scriptsize
+            \begin{lstlisting}
+struct ProgramAttributes_ {
+    struct Scope_ *scope;
+}
+
+struct ConstantAttributes_ {
+    ConstantValue* value;
+};
+
+struct VariableAttributes_ {
+    Type *type;
+    // Pham vi: Su dung cho pha sinh ma
+    struct Scope_ *scope;
+}; 
+
+struct TypeAttributes_ {
+    Type *actualType;
+};
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.6\textwidth}
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=2.1cm, minimum height=0.6cm, anchor=west, text=black, font=\small\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+            
+            % Khối ProgAttr
+            \node[box, align=left, bkgcoloring] (sc) at (0,0) {Scope};
+            \draw[thick, draw=black] (sc.north west) rectangle (sc.south east); % Viền
+            \node[below=4pt of sc.south, font=\bfseries\normalsize] {ProgAttr}; % Chú thích
+
+            % Khối Scope
+            \node[box, align=left, bkgcoloring, right=2cm of sc] (own) {owner};
+            \node[box, above=0pt of own, align=left, bkgcoloring] (objl) {objList};
+            \node[box, below=0pt of own, align=left, bkgcoloring] (out) {outer};
+            \draw[thick, draw=black] (objl.north west) rectangle (out.south east);
+            \node[below=4pt of out.south, font=\bfseries\normalsize] {Scope};
+
+            % Mũi tên đi từ khối ProgAttr đến khối Scope (Gấp khúc 3 đoạn)
+            \node[coordinate, left=1cm of objl] (tmp2) {};
+            \draw[arrow] ([xshift=-3mm]sc.east) -| (tmp2) -- (objl.west);
+
+            % Mũi tên từ Scope đến các nhãn
+            \node[labelstyle, right=0.5cm of objl] (l12) {ObjectNode};
+            \draw[arrow] ([xshift=-3mm]objl.east) -- (l12.west);
+            \node[labelstyle, right=0.5cm of own] (l22) {Object};
+            \draw[arrow] ([xshift=-3mm]own.east) -- (l22.west);
+            \node[labelstyle, right=0.5cm of out] (l32) {Scope};
+            \draw[arrow] ([xshift=-3mm]out.east) -- (l32.west);
+            \end{tikzpicture}
+            \pause
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=2.1cm, minimum height=0.5cm, anchor=west, text=black, font=\small\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+            
+            % Khối VarAttr
+            \node[coordinate] (m1) at (0,0) {}; % Node ảo m1
+            \node[box, below=0pt of m1, align=left, bkgcoloring] (t) {type};
+            \node[box, below=0pt of t, align=left, bkgcoloring] (s) {scope};
+            \node[coordinate, below=6pt of s] (m2) {}; % Node ảo m2
+            \draw[thick, draw=black] (t.north west) rectangle (s.south east); % Viền
+            \node[below=2pt of s.south, font=\bfseries\small] {VarAttr}; % Chú thích
+
+            % Khối Type
+            \node[box, align=left, bkgcoloring, minimum width=3cm, right=3cm of m1] (el) {elementType};
+            \node[box, above=0pt of el, align=left, minimum width=3cm, bkgcoloring] (ar) {arraySize};
+            \node[box, above=0pt of ar, align=left, minimum width=3cm, bkgcoloring] (ty) {typeClass};
+            \draw[thick, draw=black] (ty.north west) rectangle (el.south east);
+            \node[below=2pt of el.south, font=\bfseries\small] {Type};
+
+            % Khối Scope
+            \node[box, align=left, bkgcoloring, right=3cm of m2] (objl) {objList};
+            \node[box, below=0pt of objl, align=left, bkgcoloring] (own) {owner};
+            \node[box, below=0pt of own, align=left, bkgcoloring] (out) {outer};
+            \draw[thick, draw=black] (objl.north west) rectangle (out.south east);
+            \node[below=2pt of out.south, font=\bfseries\small] {Scope};
+
+            % Mũi tên đi từ khối VarAttr đến khối Type (Gấp khúc 3 đoạn)
+            \node[coordinate, left=1cm of ty] (tmp1) {};
+            \draw[arrow] ([xshift=-3mm]t.east) -| (tmp1) -- (ty.west);
+            % Mũi tên đi từ khối VarAttr đến khối Scope (Gấp khúc 3 đoạn)
+            \node[coordinate, left=1cm of objl] (tmp2) {};
+            \draw[arrow] ([xshift=-3mm]s.east) -| (tmp2) -- (objl.west);
+
+            % Mũi tên từ Type, Scope đến các nhãm
+            \node[labelstyle, right=0.5cm of el] (l11) {Type};
+            \draw[arrow] ([xshift=-3mm]el.east) -- (l11.west);
+            \node[labelstyle, right=0.5cm of objl] (l12) {ObjectNode};
+            \draw[arrow] ([xshift=-3mm]objl.east) -- (l12.west);
+            \node[labelstyle, right=0.5cm of own] (l22) {Object};
+            \draw[arrow] ([xshift=-3mm]own.east) -- (l22.west);
+            \node[labelstyle, right=0.5cm of out] (l32) {Scope};
+            \draw[arrow] ([xshift=-3mm]out.east) -- (l32.west);
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thông tin đặc trưng của kiểu (C/C++)}
+    \begin{columns}
+        \begin{column}<1->{0.22\textwidth}
+            \scriptsize
+            \begin{lstlisting}
+// Phan loai kieu
+enum TypeClass {
+    TP_INT,
+    TP_CHAR,
+    TP_ARRAY
+};
+            \end{lstlisting}
+        \end{column}
+        \begin{column}<2->{0.78\textwidth}
+            {\footnotesize Ví dụ: \texttt{\textbf{ARRAY(*100*) OF ARRAY(*50*) OF Integer}}}
+            \vskip 2mm
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=3cm, minimum height=0.6cm, anchor=west, text=black, font=\small\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+            
+            % Khối 1
+            \node[box, align=left, bkgcoloring, font=\ttfamily] (ty1) at (0,0) {TP\_ARRAY};
+            \node[box, below=0pt of ty1, align=left, bkgcoloring, font=\ttfamily] (ar1) {100};
+            \node[box, below=0pt of ar1, align=left, bkgcoloring] (el1) {elementType};
+            \draw[thick, draw=black] (ty1.north west) rectangle (el1.south east);
+            \node[below=2pt of el1.south, font=\bfseries\small] {Type};
+
+            % Khối 2
+            \node[box, align=left, bkgcoloring, right=1cm of ty1, font=\ttfamily] (ty2) {TP\_ARRAY};
+            \node[box, below=0pt of ty2, align=left, bkgcoloring, font=\ttfamily] (ar2) {50};
+            \node[box, below=0pt of ar2, align=left, bkgcoloring] (el2) {elementType};
+            \draw[thick, draw=black] (ty2.north west) rectangle (el2.south east);
+            \node[below=2pt of el2.south, font=\bfseries\small] {Type};
+
+            % Khối 3
+            \node[box, align=left, bkgcoloring, right=5cm of ty1, font=\ttfamily] (ty3) {TP\_INT};
+            \node[box, below=0pt of ty3, align=left, bkgcoloring] (ar3) {N/A};
+            \node[box, below=0pt of ar3, align=left, bkgcoloring] (el3) {N/A};
+            \draw[thick, draw=black] (ty3.north west) rectangle (el3.south east);
+            \node[below=2pt of el3.south, font=\bfseries\small] {Type};
+
+            % Mũi tên đi từ 1 -> 2, từ 2 -> 3 (Gấp khúc 3 đoạn)
+            \node[coordinate, left=5mm of ty2] (tmp2) {};
+            \draw[arrow] ([xshift=-3mm]el1.east) -| (tmp2) -- (ty2.west);
+            \node[coordinate, left=5mm of ty3] (tmp3) {};
+            \draw[arrow] ([xshift=-3mm]el2.east) -| (tmp3) -- (ty3.west);
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+    \begin{columns}
+        \begin{column}<1->{0.45\textwidth}
+            \footnotesize
+            \begin{lstlisting}
+// Cau truc kieu
+struct Type_ {
+    enum TypeClass typeClass;
+
+    // Chi su dung cho kieu mang
+    int arraySize;
+    struct Type_ *elementType;
+}
+            \end{lstlisting}
+        \end{column}
+        \begin{column}<2->{0.55\textwidth}
+            {\footnotesize Cấu trúc mỗi node của Type:}
+            \vskip 2mm
+            \centering
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=2.3cm, minimum height=0.7cm, anchor=west, text=black, font=\small\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+
+            % Khối Type
+            \node[box, align=left, bkgcoloring, minimum width=3cm, right=3cm of m1] (el) at (0,0) {elementType};
+            \node[box, above=0pt of el, align=left, minimum width=3cm, bkgcoloring] (ar) {arraySize};
+            \node[box, above=0pt of ar, align=left, minimum width=3cm, bkgcoloring] (ty) {typeClass};
+            \draw[thick, draw=black] (ty.north west) rectangle (el.south east);
+            \node[below=4pt of el.south, font=\bfseries\normalsize] {Type};
+
+            % Mũi tên từ Scope đến các nhãm
+            \node[labelstyle, right=0.5cm of el] (l11) {Type};
+            \draw[arrow] ([xshift=-3mm]el.east) -- (l11.west);
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Thông tin đặc trưng của hằng (C/C++)}
+    \begin{lstlisting}
+struct ConstantValue_ {
+    enum TypeClass type;
+
+    union {
+        int intValue; // Hang so
+        char charValue; // Hang ky tu
+    };
+};
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{Lưu trữ thông tin đặc trưng của hằng và kiểu}
+    \large
+    \begin{itemize}
+        \item Các hàm tạo kiểu
+        \begin{itemize}
+            \item \textbf{\texttt{Type* makeIntType(void);}}
+            \item \textbf{\texttt{Type* makeCharType(void);}}
+            \item \textbf{\texttt{Type* makeArrayType(int arraySize, Type* elementType);}}
+            \item \textbf{\texttt{Type* duplicateType(Type* type);}}
+        \end{itemize}
+        \pause
+        \vspace{8mm}
+        \item Các hàm tạo giá trị hằng số
+        \begin{itemize}
+            \item \textbf{\texttt{ConstantValue* makeIntConstant(int i);}}
+            \item \textbf{\texttt{ConstantValue* makeCharConstant(char ch);}}
+            \item \textbf{\texttt{ConstantValue* duplicateConstantValue(ConstantValue* v);}}
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thuộc tính của đối tượng (2/2)}
+    \vspace{-2mm}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            Xây dựng thuộc tính (C/C++)
+            \footnotesize
+            \begin{lstlisting}
+struct ParameterAttributes_ {
+// Tham bien hoac tham tri
+    enum ParamKind kind;
+    Type* type;
+    struct Object_ *function;
+}
+
+struct ProcedureAttributes_ {
+    struct ObjectNode_ *paramList;
+    struct Scope_* scope;
+};
+
+struct FunctionAttributes_ {
+    struct ObjectNode_ *paramList;
+    Type* returnType; // Chi co o ham
+    struct Scope_ *scope;
+}           
+            \end{lstlisting}
+        \end{column}
+        \pause
+        \begin{column}{0.45\textwidth}
+            \begin{alertblock}{Lưu ý}
+                các đối tượng tham số hình thức vừa được đăng ký trong danh sách tham số (\texttt{paramList}), vừa được đăng ký trong danh sách các đối tượng được định nghĩa trong block (\texttt{scope->objList})
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Đối tượng - Các hàm liên quan}
+    \begin{itemize}
+        \item Tạo một đối tượng hằng số:\\
+	    \texttt{\textbf{Object* createConstantObject(char *name);}}
+        \item Tạo một đối tượng kiểu:\\
+	    \texttt{\textbf{Object* createTypeObject(char *name);}}
+        \item Tạo một đối tượng biến:\\
+	    \texttt{\textbf{Object* createVariableObject(char *name);}}
+        \item Tạo một đối tượng tham số hình thức:\\
+        \texttt{\textbf{Object* createParameterObject(char *name, enum ParamKind kind, Object* owner);}}
+        \item Tạo một đối tượng hàm:\\
+	    \texttt{\textbf{Object* createFunctionObject(char *name);}}
+        \item Tạo một đối tượng thủ tục:\\
+	    \texttt{\textbf{Object* createProcedureObject(char *name);}}
+        \item Tạo một đối tượng chương trình:\\
+	    \texttt{\textbf{Object* createProgramObject(char *name);}}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bảng ký hiệu - Các hàm giải phóng bộ nhớ}
+    \begin{itemize}
+        \item Giải phóng kiểu:\\
+	    \texttt{\textbf{void freeType(Type* type);}}
+        \item Giải phóng đối tượng:\\
+	    \texttt{\textbf{void freeObject(Object* obj)}}
+        \item Giải phóng danh sách đối tượng:\\
+	    \texttt{\textbf{void freeObjectList(ObjectNode* objList);}} \\
+        \texttt{\textbf{void freeReferenceList(ObjectNode* objList);}}
+        \item Giải phóng block:\\
+        \texttt{\textbf{void freeScope(Scope* scope);}}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bảng ký hiệu - Các hàm hỗ trợ gỡ rối}
+    \begin{itemize}
+        \item In thông tin kiểu:\\
+	    \texttt{\textbf{void printType(Type* type);}}
+        \item In thông tin đối tượng:\\
+	    \texttt{\textbf{void printObject(Object* obj, int indent)}}
+        \item In danh sách đối tượng:\\
+	    \texttt{\textbf{void printObjectList(ObjectNode* objList, int indent);}}
+        \item In block:\\
+        \texttt{\textbf{void printScope(Scope* scope, int indent);}}
+    \end{itemize}
+    \vspace{4mm}
+    \twemoji{cat face} \texttt{\textbf{indent}}: khoảng cách in ra so với cột 1 (lề)
+\end{frame}
+
+\begin{frame}[fragile]{Khởi dựng bảng ký hiệu trong hàm \texttt{compile()} của KPL}
+    \begin{lstlisting}
+int compile(char *fileName) {
+    /* ... */
+    // Khoi tao bang ky hieu
+    initSymTab();
+
+    // Dich chuong trinh, dien thong tin vao bang ky hieu
+    compileProgram();
+
+    // In chuong trinh de kiem tra ket qua (debug)
+    printObject(symtab->program, 0);
+
+    // Giai phong bang ky hieu
+    cleanSymTab();
+    /* ... */
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Khởi tạo chương trình bảng ký hiệu}
+    \begin{itemize}
+        \item Đối tượng chương trình được khởi tạo tại hàm: \\
+        \texttt{void compileProgram(void);}
+        \item Tạo một đối tượng chương trình: \\
+        \texttt{program = createProgramObject(currentToken->string);}
+        \pause
+        \item Sau khi khởi tạo cho đối tượng chương trình, thì phải chuyển vào \textbf{block chính} bằng hàm enterBlock(): \\
+        \texttt{enterBlock(program->progAttrs->scope);}
+        \item Dịch một block: \\
+		\texttt{compileBlock();}
+        \pause
+        \item Sau khi duyệt xong toàn bộ chương trình, ra khỏi khối bằng hàm exitBlock():\\
+        \texttt{void exitBlock(void)}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Đưa thông tin về khai báo hằng vào bảng ký hiệu}
+    \begin{itemize}
+        \item Các đối tượng hằng số được tạo ra và khai báo ở hàm: \\
+        \texttt{compileBlock()}
+        \item Tạo một đối tượng hằng: \\
+        \texttt{constObj = createConstantObject(currentToken->string);}
+        \pause
+        \item Giá trị của hằng số được lấy từ quá trình duyệt giá trị hằng qua các hàm:
+        \begin{itemize}
+            \item \texttt{ConstantValue* compileConstant(void);}
+            \item \texttt{ConstantValue* compileConstant2(void);}
+        \end{itemize}
+        \item Nếu giá trị hằng là một định danh hằng, thì phải tra bảng ký hiệu để lấy giá trị tương ứng: \\
+        $\rightarrow$ Dùng hàm \texttt{lookupObject()}
+        \pause
+        \item Sau khi duyệt xong một hằng số, phải đăng ký vào block hiện tại bằng hàm declareObject: \\
+        \texttt{void declareObject(Object* obj)}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Ví dụ về điền thuộc tính cho hàm (\texttt{compileConstant2}) (C/C++)}
+    \tiny
+    \begin{lstlisting}
+ConstantValue* compileConstant2(void) {
+    // Khai bao doi tuong va gia tri hang
+    ConstantValue* constValue;
+    Object* obj;
+
+    // Phan xu ly chinh
+    switch (lookAhead->tokenType) {
+        case TK_NUMBER:
+            eat(TK_NUMBER);
+            constValue = makeIntConstant(currentToken->value); // Tao gia tri hang
+            break;
+        case TK_IDENT:
+            eat(TK_IDENT);
+            obj = lookupObject(currentToken->string); // Tra bang de lay ky hieu tuong ung
+            if ((obj != NULL) && (obj->kind == OBJ_CONSTANT) && (obj->constAttrs->value->type == TP_INT))
+                constValue = duplicateConstantValue(obj->constAttrs->value); // Dang ky vao block hien tai
+            else
+                error(ERR_UNDECLARED_INT_CONSTANT,currentToken->lineNo, currentToken->colNo);
+            break;
+        default:
+            error(ERR_INVALID_CONSTANT, lookAhead->lineNo, lookAhead->colNo);
+            break;
+    }
+
+    // Tra ve gia tri hang
+    return constValue;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Đưa thông tin về khai báo kiểu tự định nghĩa vào bảng ký hiệu}
+    \begin{itemize}
+        \item Các đối tượng kiểu (tự định nghĩa) được tạo ra và khai báo ở hàm: \\
+        \texttt{compileBlock2()}
+        \item Tạo một đối tượng kiểu: \\
+        \texttt{typeObj = createTypeObject(currentToken->string);}
+        \pause
+        \item Kiểu thực tế được lấy từ quá trình duyệt kiểu qua các hàm:
+        \begin{itemize}
+            \item \texttt{Type* compileType(void);}
+        \end{itemize}
+        \item Nếu gặp phải một định danh kiểu, thì phải tra bảng ký hiệu để lấy kiểu tương ứng: \\
+        $\rightarrow$ Dùng hàm \texttt{lookupObject(currentToken->string)}
+        \pause
+        \item Sau khi duyệt xong một kiểu người dùng định nghĩa, phải đăng ký vào block hiện tại bằng hàm declareObject: \\
+        \texttt{void declareObject(Object* obj)}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Đưa thông tin về khai báo biến vào bảng ký hiệu}
+    \begin{itemize}
+        \item Các đối tượng biến được tạo ra và khai báo ở hàm: \\
+        \texttt{compileBlock3()}
+        \item Tạo một đối tượng biến: \\
+        \texttt{varObj = createVariableObject(currentToken->string);}
+        \pause
+        \item Kiểu của biếm được lấy từ quá trình duyệt kiểu qua các hàm:
+        \begin{itemize}
+            \item \texttt{Type* compileType(void);}
+        \end{itemize}
+        \item \alert{Lưu trữ phạm vi hiện tại vào danh sách thuộc tính của đối tượng biến để phục vụ cho mục đích sinh mã sau này.}
+        \pause
+        \item Sau khi duyệt xong một biến, phải đăng ký vào block hiện tại bằng hàm declareObject: \\
+        \texttt{void declareObject(Object* obj)}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Đưa thông tin về khai báo hàm vào bảng ký hiệu}
+    \begin{itemize}
+        \item Các đối tượng hàm được tạo ra và khai báo ở hàm: \\
+        \texttt{compileFuncDecl()}
+        \item Tạo một đối tượng hàm: \\
+        \texttt{funcObj = createFunctionObject(currentToken->string);}
+        \pause
+        \item Các thuộc tính của đối tượng hàm sẽ được cập nhật bao gồm:
+        \begin{itemize}
+            \item Danh sách tham số: \texttt{compileParams()}
+            \item Kiểu dữ liệu trả về: \texttt{compileBasicType()}
+            \item Phạm vi của hàm (Scope)
+        \end{itemize}
+        \alert{$\Leftrightarrow$ \textbf{Chú ý: }Trong ngôn ngữ KPL, kiểu dữ liệu trả về của hàm chỉ có thể là kiểu dữ liệu nguyên thủy (\texttt{INTEGER, CHAR})}
+        \pause
+        \item Lưu ý đăng ký đối tượng hàm vào block hiện tại (dùng \textbf{\texttt{declareObject()}}) và chuyển block hiện tại sang block của hàm (dùng \textbf{\texttt{enterBlock()}}) trước khi duyệt tiếp các đối tượng cục bộ. \textbf{Khi duyệt xong $\rightarrow$ ra khỏi khối con}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Đưa thông tin về khai báo thủ tục vào bảng ký hiệu}
+    \begin{itemize}
+        \item Các đối tượng thủ tục được tạo ra và khai báo ở hàm: \\
+        \texttt{compileProcDecl()}
+        \item Tạo một đối tượng thủ tục: \\
+        \texttt{procObj = createProcedureObject(currentToken->string);}
+        \pause
+        \item Các thuộc tính của đối tượng thủ tục sẽ được cập nhật bao gồm:
+        \begin{itemize}
+            \item Danh sách tham số: \texttt{compileParams()}
+            \item Phạm vi của thủ tục (Scope)
+        \end{itemize}
+        \pause
+        \item Lưu ý đăng ký đối tượng thủ tục vào block hiện tại (dùng \textbf{\texttt{declareObject()}}) và chuyển block hiện tại sang block của hàm (dùng \textbf{\texttt{enterBlock()}}) trước khi duyệt tiếp các đối tượng cục bộ. \textbf{Khi duyệt xong $\rightarrow$ ra khỏi khối con}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Đưa thông tin về khai báo tham số (hình thức) vào bảng ký hiệu}
+    \begin{itemize}
+        \item Các đối tượng tham số hình thức được tạo ra và khai báo ở hàm: \\
+        \texttt{compileParam()}
+        \item Tạo đối tượng tham số hình thức: \\
+        \texttt{param = createParameterObject(currentToken->string, paramKind, symtab->currentScope->owner);}
+        \pause
+        \item Các thuộc tính của đối tượng them số hình thức bao gồm:
+        \begin{itemize}
+            \item Kiểu dữ liệu cơ bản: \texttt{INTEGER, CHAR}
+            \item Tham biến (PARAM\_REFERENCE) hoặc tham trị (PARAM\_VALUE)
+        \end{itemize}
+        \pause
+        \item \textbf{Lưu ý:} đối tượng tham số hình thức nên được đăng ký vào đồng thời vào cả:
+        \begin{itemize}
+            \item Thuộc tính \texttt{paramList} của hàm/thủ tục hiện tại
+            \item Danh sách đối tượng trong phạm vi hiện tại: \texttt{declareObject()} 
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Nhiệm vụ thực hành}
+    \LARGE
+    \begin{itemize}
+        \item Tìm hiểu lại cấu trúc của bộ parser (có thay đổi). (Gợi ý: trong file \texttt{\textbf{parser.c}})
+        \item Bổ sung các đoạn code thích hợp vào những hàm có đánh dấu \texttt{\textbf{//TODO}} để thực hiện các công việc đăng ký đối tượng.
+        \item Biên dịch và thử nghiệm với các ví dụ mẫu
+    \end{itemize}
+\end{frame}
+%__________End of subsection 2__________
+
+\subsection{Quản lý phạm vi}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Mục đích của quản lý phạm vi: Kiểm tra trong khai báo}
+    \Large Kiểm tra trong khai báo ở trong ngôn ngữ KPL có 2 cách thức:
+    \pause
+    \begin{enumerate}
+        \item Kiểm tra sự trùng lặp khi khai báo đối tượng: \\
+        {\normalsize Kiểm tra xem đối tượng đã được khai báo trong phạm vi hiện tại hay chưa. Nếu có tượng khai báo rồi mà khai báo nữa thì báo lỗi.} \\
+        {\normalsize Ví dụ: \texttt{VAR a: INTEGER; a: INTEGER;} \alert{$\Rightarrow$ Báo lỗi trùng lặp}}
+        \pause
+        \item Kiểm tra tham chiếu tới các đối tượng: \\
+        {\normalsize Kiểm tra xem đối tượng đã được khai báo trong phạm vi hiện tại hay chưa. Nếu chưa khai báo mà tham chiếu tới thì báo lỗi.} \\
+        {\normalsize Ví dụ: \texttt{VAR b: INTEGER; a := b;} \alert{$\Rightarrow$ Báo lỗi tham chiếu tới đối tượng chưa được khai báo}}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra tên hợp lệ}
+    \large
+    \begin{itemize}
+        \item Một đối tượng có tên hợp lệ nếu như tên đó chưa từng được sử dụng trong phạm vi hiện tại.
+        \pause
+        \item Sử dụng hàm sau để kiểm tra tên hợp lệ:\\
+        \texttt{\textbf{void checkFreshIdent(char *name);}}
+        \pause
+        \item Việc kiểm tra một tên hợp lệ được thực hiện khi:
+        \begin{itemize}
+            \item Khai báo hằng (Constants)
+            \item Khai báo kiểu tự định nghĩa (Types)
+            \item Khai báo biến (Variables)
+            \item Khai báo tham số hình thức (Parameters)
+            \item Kahi báo hàm (Functions)
+            \item Khai báo thu tục (Procedures)
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra hằng đã khai báo}
+    \large
+    \begin{itemize}
+        \item Kiểm tra một hằng đã khai báo được thực hiện khi có tham chiếu tới hằng đó.
+        \pause
+        \begin{itemize}
+            \item Khi phân tích khai báo hằng
+        \end{itemize}
+        \pause
+        \item \alert{\textbf{Lưu ý tới phạm vi của hằng số:} nếu hằng không được định nghĩa trong phạm vi hiện tại thì phải tìm kiếm ở những phạm vi rộng hơn (luật phạm vi gần nhất)}
+        \pause
+        \item Giá trị của hằng số đã khai báo sẽ được sử dụng để tạo ra giá trị của hằng số đang duyệt \\
+        \quad $\rightarrow$ Sử dụng hàm \texttt{duplicateConstantValue}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra kiểu đã khai báo}
+    \large
+    \begin{itemize}
+        \item Kiểm tra một kiểu đã khai báo được thực hiện khi có tham chiếu tới kiểu đó.
+        \pause
+        \begin{itemize}
+            \item Khi duyệt kiểu: \texttt{compileType()}
+        \end{itemize}
+        \pause
+        \item \alert{\textbf{Lưu ý tới phạm vi của kiểu:} nếu kiểu không được khai báo trong phạm vi hiện tại thì phải tìm kiếm ở những phạm vi rộng hơn (luật phạm vi gần nhất)}
+        \pause
+        \item Kiểu thực tế của định danh kiểu được tham chiếu sẽ được sử dụng để tạo ra kiểu đang duyệt \\
+        \quad $\rightarrow$ Sử dụng hàm \texttt{duplicateType}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra biến đã khai báo (1/2)}
+    \large
+    \begin{itemize}
+        \item Kiểm tra một biến đã khai báo được thực hiện khi có tham chiếu tới biến đó.
+        \pause
+        \begin{itemize}
+            \item Trong câu lệnh gán:\\
+            \begin{tabular}{r l}
+                56) & \texttt{<AssignSt> ::= \textbf{\alert{<Variable>}} := \textbf{\alert{<Expression>}}} \\
+                57) & \texttt{<AssignSt> ::= \textbf{\textcolor{ForestGreen}{TK\_IDENT}} := \textbf{\alert{<Expression>}}}
+            \end{tabular}
+            \item Trong vòng lặp for:\\
+            \begin{tabular}{r l}
+                64) & \texttt{<ForSt> ::= FOR \textbf{\textcolor{ForestGreen}{TK\_IDENT}} := \textbf{\alert{<Expression>}} TO} \\
+                    & \texttt{\textbf{\alert{<Expression>}} DO \textbf{\alert{<Statement>}}}
+            \end{tabular}
+            \item Trong khi duyệt factor:\\
+            \begin{tabular}{r l}
+                87) & \texttt{<Factor> ::= <UnsignedConstant>} \\
+                88) & \texttt{<Factor> ::= \textbf{\alert{<Variable>}}} \\
+                89) & \texttt{<Factor> ::= <FunctionApplication>} \\
+                90) & \texttt{<Factor> ::= ( \textbf{\alert{<Expression>}} )}
+            \end{tabular}
+        \end{itemize}
+        \pause
+        \item \alert{\textbf{Lưu ý tới phạm vi của biến:} nếu biến không được khai báo trong phạm vi hiện tại thì phải tìm kiếm ở những phạm vi rộng hơn (luật phạm vi gần nhất)}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra biến đã khai báo (2/2)}
+    \large
+    \begin{itemize}
+        \item Khi một định danh xuất hiện bên trái của biểu thức gán hoặc trong factor, định danh đó có thể tương ứng:
+        \pause
+        \begin{itemize}
+            \item Tên hàm hiện tại (Sẽ thực hiện ở phần kiểm tra hàm đã khai báo)
+            \item Một biến đã khai báo:\\
+            \twemoji{cat face} \textbf{Điều quan trọng:} Nếu biến khai báo có kiểu mảng, theo sau tên biến \textbf{phải có chỉ số của mảng}
+        \end{itemize}
+        \pause
+        \item \textbf{Chú ý phân biệt biến với tham số và tên hàm hiện tại}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra hàm đã khai báo}
+    \large
+    \begin{itemize}
+        \item Kiểm tra một hàm đã khai báo được thực hiện khi có tham chiếu tới hàm đó:
+        \pause
+        \begin{itemize}
+            \item Vế trái của câu lệnh gán (hàm hiện tại)
+            \item Trong một factor (khi đó cần có danh sách tham số (Parameters) đi kèm)
+        \end{itemize}
+        \pause
+        \item \alert{\textbf{Lưu ý tới phạm vi của hàm:} nếu hàm không được định nghĩa trong phạm vi hiện tại thì phải tìm kiếm ở những phạm vi rộng hơn (luật phạm vi gần nhất)}
+        \pause
+        \item Ở ngôn ngữ lập trình KPL, có 2 hàm toàn cục: \texttt{\textbf{READI, READC}}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Cẩn thận: Khi tên hàm xuất hiện ở vế trái của lệnh gán}
+    \begin{lstlisting}
+function f(x: integer): integer
+(* ... *)
+    function g(y: integer): integer
+    begin
+    f:= y*y (* lenh gan cho ten ham khac - khong hop le *)
+            (* => Chuong trinh nay se bao loi *)
+    end;
+(* ... *)
+    \end{lstlisting}
+    \twemoji{cat face} \textbf{Điều quan trọng:} Tên hàm hiện hành: tên của đối tượng là \textbf{owner} của phạm vi hiện hành.
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra thủ tục đã khai báo}
+    \large
+    \begin{itemize}
+        \item Kiểm tra một hàm đã khai báo được thực hiện khi có tham chiếu tới thủ tục đó:
+        \pause
+        \begin{itemize}
+            \item Lệnh gọi\\
+            \begin{tabular}{r l}
+                58) & \texttt{<CallSt> ::= CALL TK\_IDENT <Arguments>}
+            \end{tabular}
+        \end{itemize}
+        \pause
+        \item \alert{\textbf{Lưu ý tới phạm vi của thủ tục:} nếu thủ tục không được khai báo trong phạm vi hiện tại thì phải tìm kiếm ở những phạm vi rộng hơn (luật phạm vi gần nhất)}
+        \pause
+        \item Ở ngôn ngữ lập trình KPL, có 3 thủ tục toàn cục: \texttt{\textbf{WRITEI, WRITEC, WRITELN}}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Các mã lỗi trong quản lý phạm vi - kiểm tra trong khai báo}
+    Các mã lỗi sau nằm ở file \texttt{\textbf{error.h}}: \\
+    \vspace{5mm}
+    \small
+    \renewcommand{\arraystretch}{1.3} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|l|l|}
+        \hline
+        \textbf{Mã lỗi (Error code)} & \textbf{Ý nghĩa} \\
+        \hline
+        \texttt{ERR\_UNDECLARED\_IDENT} & Đối tượng chưa được khai báo \\
+        \texttt{ERR\_UNDECLARED\_CONSTANT} & Hằng chưa được khai báo \\
+        \texttt{ERR\_UNDECLARED\_TYPE} & Kiểu chưa được khai báo \\
+        \texttt{ERR\_UNDECLARED\_VARIABLE} & Biến chưa được khai báo \\
+        \texttt{ERR\_UNDECLARED\_PROCEDURE} & Thủ tục chưa được khai báo \\
+        \texttt{ERR\_DUPLICATE\_IDENT} & Đối tượng đã được khai báo, không được trùng lặp \\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[fragile]{Hàm thực hiện luật phạm vi gần nhất: \texttt{lookupObject()}}
+    Hàm này sẽ tìm kiếm một đối tượng trong phạm vi hiện tại, nếu không tìm thấy thì sẽ tìm kiếm ở các phạm vi rộng hơn (các block cha) cho đến khi tìm thấy hoặc hết phạm vi. Sau đây là cách viết hàm này bằng C/C++:
+    \pause
+    \footnotesize
+    \begin{lstlisting}
+Object* lookupObject(char *name) { 
+    Scope* scope = symtab->currentScope;
+    Object* obj;
+
+    while (scope != NULL) {
+        obj = findObject(scope->objList, name);
+        if (obj != NULL) return obj;
+            scope = scope->outer;
+    }
+
+    obj = findObject(symtab->globalObjectList, name);
+    if (obj != NULL) return obj;
+
+    return NULL;
+}
+    \end{lstlisting}    
+\end{frame}
+
+\begin{frame}{Nhiệm vụ thực hành}
+    \Large
+    \begin{itemize}
+        \item Hoàn thiện các hàm đánh dấu \textbf{\texttt{//TODO}} trong file \textbf{\texttt{symtab.c}}
+        \item Lập trình các hàm sau trong file \textbf{\texttt{semantics.c}}:
+        \begin{itemize}
+            \item \textbf{\texttt{Object* checkDeclaredIdent(char* name)}}
+            \item \textbf{\texttt{Object* checkDeclaredVariable(char* name)}}
+            \item \textbf{\texttt{Object* checkDeclaredProcedure(char* name)}}
+            \item \textbf{\texttt{Object* checkDeclaredLValueIdent(char* name)}}
+        \end{itemize}
+        \item Tìm hiểu lại cấu trúc của bộ parser (có thay đổi)
+        \item Bổ sung các đoạn code vào những chỗ cần thiết để thực hiện các công việc kiểm tra khi đối tượng được khai báo hay sử dụng.
+        \item Biên dịch và thử nghiệm với các ví dụ mẫu
+    \end{itemize}
+\end{frame}
+
+\subsection{Kiểm tra kiểu}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Kiểm tra kiểu - Nội dung tổng quan}
+    \large
+    \begin{enumerate}
+        \item Kiểm tra sự nhất quán về kiểu trong các cấu trúc chương trình \\
+        {\normalsize \quad \twemoji{cat face} Kiểm tra sự nhất quán về kiểu trong các khai báo hằng, kiểu, biến, hàm, thủ tục và tham số hình thức.}\\
+        {\normalsize \quad \twemoji{cat face} Kiểm tra sự nhất quán về kiểu trong các lệnh.}
+        \item Kiểm tra sự nhất quán của định nghĩa biến mảng và sử dụng biến mảng \\
+        {\normalsize \quad \twemoji{cat face} Kiểm tra sự nhất quán của định nghĩa kiểu mảng và sử dụng biến mảng.}
+        \item Kiểm tra sự nhất quán trong định nghĩa hàm và sử dụng hàm \\
+        {\normalsize \quad \twemoji{cat face} Kiểm tra sự nhất quán trong định nghĩa hàm và lời gọi hàm.}
+        \item Kiểm tra sự nhất quán trong định nghĩa thủ tục và lời gọi thủ tục \\
+        {\normalsize \quad \twemoji{cat face} Kiểm tra sự nhất quán trong định nghĩa thủ tục và lời gọi thủ tục.}
+        \item Kiểm tra sự nhất quán trong việc sử dụng tham biến \\
+        {\normalsize \quad \twemoji{cat face} Kiểm tra sự nhất quán trong việc sử dụng tham biến và tham trị.}
+    \end{enumerate}
+    \pause
+    {\normalsize \twemoji{hundred points} \textbf{Nếu hoàn thành xong bước kiểm tra kiểu thì xem như chúng ta đã hoàn thành xong bước phân tích ngữ nghĩa cơ bản của ngôn ngữ KPL}}
+\end{frame}
+
+\begin{frame}{Xây dựng Semantics Analyzer - cấu trúc của project}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.2} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|c|l|l|}
+        \hline
+        \textbf{STT} & \textbf{Tên tệp} & \textbf{Nội dung} \\
+        \hline
+        1 & Makefile & Quản lý Project \\
+        \hline
+        2 & scanner.c, scanner.h & Hỗ trợ phân tích từ vựng \\
+        \hline
+        3 & reader.h, reader.c & Đọc mã nguồn \\
+        \hline
+        4 & charcode.h, charcode.c & Phân loại ký tự \\
+        \hline
+        5 & token.h, token.c & Phân loại và nhận dạng token, từ khóa \\
+        \hline
+        6 & error.h, error.c & Thông báo lỗi \\
+        \hline
+        7 & parser.c, parser.h & Duyệt các cấu trúc chương trình nguồn \\
+        \hline
+        8 & debug.c, debug.h & In ấn thông tin để hỗ trợ gỡ lỗi \\
+        \hline
+        9 & symtab.c, symtab.h & Xây dựng bảng ký hiệu \\
+        \hline
+        10 & semantics.c, semantics.h & Hỗ trợ phân tích ngữ nghĩa \\
+        \hline
+        11 & main.c & Tệp chương trình chính \\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Vấn đề về kiểm tra kiểu trong KPL}
+    \large
+    \begin{itemize}
+        \item Định nghĩa một hệ thống kiểu cho ngôn ngữ KPL
+        \pause
+        \item Các kiểu được chấp nhận trong ngôn ngữ:
+        \begin{itemize}
+            \item Kiểu cơ sở: \textbf{\texttt{INTEGER, CHAR}}
+            \item Kiểu do người sử dụng tự đặt: $\rightarrow$ Biểu diễn qua định danh (ident)
+            \item Kiểu có cấu trúc: chỉ có kiểu \textbf{\texttt{array}}, đặc trưng bởi:
+            \begin{itemize}
+                \item Miền chỉ số: chỉ quản lý kích thước tối đa. Trong các bài thực hành xây dựng chương trình dịch cho ngôn ngữ KPL, chỉ số \textbf{bắt đầu từ 1}
+                \item Kiểu phần tử
+            \end{itemize}
+        \end{itemize}
+    \end{itemize}
+    \pause
+    $\Rightarrow$ Để thục hiện hệ thống kiểu đã định nghĩa, cần can thiệp tới 2 module: \textbf{semantics} và \textbf{parser}.
+\end{frame}
+
+\begin{frame}[fragile, t]{Các hàm trong semantics hỗ trợ kiểm tra sự nhất quán kiểu}
+    \begin{columns}
+        \begin{column}<2->{0.68\textwidth}
+            \begin{itemize}
+                \item \textbf{\texttt{checkIntType(Type* type)}}\\
+                {\scriptsize
+                    \begin{lstlisting}
+void checkIntType(Type* type) {
+    if(type == NULL || type->typeClass != TP_INT) {
+        error(ERR_TYPE_INCONSISTENCY, currentToken->lineNo, currentToken->colNo);
+    }
+}
+                    \end{lstlisting}
+                }
+                \item \textbf{\texttt{checkCharType(Type* type)}}
+                \item \textbf{\texttt{checkArrayType(Type* type)}}
+                \item \textbf{\texttt{checkBasicType(Type* type)}}\\
+                \quad \twemoji{cat face} Kiểu tham số, kiểu hàm phải là \textbf{\texttt{INTEGER/CHAR}}
+                \item \textbf{\texttt{checkTypeEquality(Type* type1, Type* type2)}}
+            \end{itemize}
+        \end{column}
+        \begin{column}<1->{0.32\textwidth}
+            Minh họa đối tượng Type (TypeClsss)
+            \begin{lstlisting}
+enum TypeClass{
+    TP_INT,
+    TP_CHAR,
+    TP_ARRAY
+};
+            \end{lstlisting}
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=2.1cm, minimum height=0.5cm, anchor=west, text=black, font=\small\bfseries},
+                bkgcoloring/.style={fill=green!10, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow/.style={->, thick, line width=2.5pt, draw=blue}
+            ]
+
+            % Khối Type
+            \node[box, align=left, bkgcoloring, minimum width=3cm] (el) at (0,0) {elementType};
+            \node[box, above=0pt of el, align=left, minimum width=3cm, bkgcoloring] (ar) {arraySize};
+            \node[box, above=0pt of ar, align=left, minimum width=3cm, bkgcoloring] (ty) {typeClass};
+            \draw[thick, draw=black] (ty.north west) rectangle (el.south east);
+            \node[below=2pt of el.south, font=\bfseries\small] {Type};
+
+
+            % Mũi tên từ Type đến các nhãm
+            \node[labelstyle, right=0.5cm of el] (l11) {Type};
+            \draw[arrow] ([xshift=-3mm]el.east) -- (l11.west);
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile, t]{Kiểm tra sự nhất quán về kiểu - Duyệt hằng}
+    \begin{itemize}
+        \item $[+/-]\ <constant>\ :\ <constant>$ có kiểu nguyên (integer)
+        \item Việc xử lý dấu của hằng đã được thực hiện tại hàm \textbf{\texttt{compileConstant}}
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã giả:}
+    \small
+    \begin{lstlisting}
+if (Token == [SB_PLUS, SB_MINUS]) {
+    /* eat(SB_PLUS) or eat(SB_MINUS) */
+
+    if(Token == Ident) {
+        // Kiem tra indent da duoc khai bao hay chua?
+        obj = checkDeclaredConstant(currentToken->string);
+
+        //Neu da khai bao thi phai co kieu nguyen (integer)
+        obj->constAttrs->value->type == TP_INT
+    }
+    // ...
+}    
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt kiểu trong lệnh gán}
+    \begin{itemize}
+        \item Lệnh gán: $<LValue>\ :=\ <Expr>;$
+        \item $<LValue>$ và $<Expr>$ phải có cùng kiểu cơ bản
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Cách giải quyết:}
+    \begin{enumerate}
+        \item Ghi nhận kiểu của vế trái phép gán:\\
+            \texttt{\textbf{Type* t1 = compileLValue(void);}} $\leftarrow$ Biến, tham số, hàm
+        \item Đọc ký hiệu gán (:=): \\
+            \texttt{\textbf{eat(SB\_ASSIGN)}}
+        \item Ghi nhận kiểu của Expression:\\
+            \texttt{\textbf{Type* t2 = compileExpression();}}
+        \item So sánh kiểu tương đương:\\
+            \texttt{\textbf{checkTypeEquality(t1, t2)}}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt LValue}
+    Duyệt LValue được thực hiện trong các hàm dưới đây:
+    \pause
+    \begin{itemize}
+        \item \textbf{\texttt{Object* checkDeclaredLValueIdent(char* name)}:}
+        \begin{itemize}
+            \item Name đã được khai báo? \\
+            $\rightarrow$ \textbf{\texttt{Object* lookupObject(name)}}
+            \item Kiểu của tên phải là: Biến, Tham số, Hàm \\
+            $\rightarrow$ Thuộc tính \textbf{\texttt{kind}} của đối tượng \textbf{\texttt{Object}}
+            \item Nếu là hàm, phải trong pham vi hiện thời \\
+            $\rightarrow$ Đối tượng của phạm vi hiện tại: \textbf{\texttt{symtab->currentScope->owner}}
+        \end{itemize}
+        \pause
+        \item \textbf{\texttt{Type* compileLValue(void)}:}
+        \begin{itemize}
+            \item Kiểm tra là LValueIdent $\rightarrow$ \textbf{\texttt{checkDeclaredLValueIdent()}}
+            \item Nếu là biến:
+            \begin{itemize}
+                \item Trường hợp biến mảng: Kiểu phần tử của mảng $\rightarrow$ \textbf{\texttt{compileIndexs()}}
+                \item Trường hợp không phải mảng: Kiểu của biến: \textbf{\texttt{varAttrs->type}}
+            \end{itemize}
+            \item Nếu là Tham số: Kiểu của tham số: \textbf{\texttt{paramAttrs->type}}
+            \item Nếu là Hàm số: Kiểu của hàm số:\textbf{\texttt{...}}
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt kiểu trong lệnh for}
+    \begin{itemize}
+        \item Lệnh for: $\mathsf{for\ <var>\ :=\ <exp1>\ to\ <exp2>\ do\ <stmt>}$
+        \item $<var>$, $\mathsf{<exp1>}$ và $\mathsf{<exp2>}$ phải có cùng kiểu cơ bản
+    \end{itemize}
+    \pause
+    \vskip 1mm
+    \text{$\Rightarrow$ Cách giải quyết:}
+    \footnotesize
+    \begin{enumerate}
+        \item \textbf{\texttt{eat(KW\_FOR)}}
+        \item \textbf{\texttt{eat(Ident)}}
+        \item Ident là một biến? $\rightarrow$ Ghi nhận kiểu của Ident
+        \item \textbf{\texttt{eat(SB\_ASSIGN)}}
+        \item Ghi nhận kiểu của \textbf{\texttt{Expression()}} (\textbf{\texttt{Type* compileExpression()}})
+        \item So sánh kiểu tương đương (\textbf{\texttt{checkTypeEquality()}})
+        \item \textbf{\texttt{eat(KW\_TO)}}
+        \item Ghi nhận kiểu của \textbf{\texttt{Expression()}} (\textbf{\texttt{Type* compileExpression()}})
+        \item So sánh kiểu tương đương (\textbf{\texttt{checkTypeEquality()}})
+        \item \textbf{\texttt{eat(KW\_DO)}}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt kiểu trong lệnh điều kiện (1/2)}
+    \Large
+    \begin{itemize}
+        \item Điều kiện là thành phần quan trọng nhất trong 2 lệnh dưới đây:
+        \begin{itemize}
+            \item \textbf{\texttt{<IfSt> ::= IF <Condition> THEN <Statement> <ElseSt>}}
+            \item \textbf{\texttt{<WhileSt> ::= WHILE <Condition> DO <Statement>}}
+        \end{itemize}
+        \pause
+        \item Cú pháp của câu lệnh điều kiện:
+        \begin{itemize}
+            \item $\mathsf{<exp1>\ <op>\ <exp2>}$
+            \item Với $\mathsf{<exp1>}$ và $\mathsf{<exp2>}$ phải có cùng kiểu dữ liệu cơ bản
+        \end{itemize}
+        \pause
+        \item \textbf{Ngoài ra các lệnh nằm trong nhánh then, else và thân vòng lặp while cũng cần phải tương ứng về kiều}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Kiểm tra sự nhất quán về kiểu - Duyệt kiểu trong lệnh điều kiện (2/2)}
+    \large
+    \text{$\Rightarrow$ Cách giải quyết:}
+    \begin{enumerate}
+        \item Lấy kiểu của biểu thức $\mathsf{<Exp1>}$:\\
+            \textbf{\texttt{Type* t1 = compileExpression();}}
+        \item Kiểu tra t1 là kiểu cơ bản:\\
+            \textbf{\texttt{checkBasicType(t1);}}
+        \item Đọc toán tử quan hệ ($<op>$ là 1 trong 6 toán tử dưới đây):\\
+        \begin{itemize}
+            \item \textbf{\texttt{eat(SB\_EQ)}} (==)
+            \item \textbf{\texttt{eat(SB\_EQ)}} (!=)
+            \item \textbf{\texttt{eat(SB\_LT)}} (<)
+            \item \textbf{\texttt{eat(SB\_LE)}} (<=)
+            \item \textbf{\texttt{eat(SB\_GT)}} (>)
+            \item \textbf{\texttt{eat(SB\_GE)}} (>=)
+        \end{itemize}
+        \item Lấy kiểu của biểu thức $\mathsf{<Exp2>}$:\\
+            \textbf{\texttt{Type* t2 = compileExpression();}}
+        \item Kiểm tra tương thích kiểu
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile, t]{Kiểm tra sự nhất quán về kiểu - Duyệt factor}
+    Ta có biểu diễn factor trong KPL bằng văn phạm BNF:\\
+    \small
+    \begin{tabular}{r l}
+        87) & \texttt{<Factor> ::= <UnsignedConstant>} \\
+        88) & \texttt{<Factor> ::= <Variable>} \\
+        89) & \texttt{<Factor> ::= <FunctionApplication>} \\
+        90) & \texttt{<Factor> ::= SB\_LPAR <Expression> SB\_RPAR}
+    \end{tabular}
+    \pause
+    \vskip 1pt
+    \text{$\Rightarrow$ Mã giả:}
+    \scriptsize
+    \begin{lstlisting}
+Type* compileFactor(){
+    if (Token == NUMBER) return intType;
+    if (Token == CHAR) return charType;
+    if (Token == IDENT)
+        /* Ident da khai bao? => */ obj = checkDeclaredIdent(...)
+        obj->kind = OBJ_CONST return /* Kieu cua hang */
+        obj->kind = OBJ_VAR 
+            arrayVariable: compileIndexs()
+            return /* Kieu cua bien */
+        obj->kind = OBJ_FUNCTION return /* Kieu tra ve cua ham */
+        obj->kind = OBJ_PARAM return /* Kieu cua tham so */
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Kiểm tra sự nhất quán về kiểu - Duyệt term}
+    Ta có biểu diễn term trong KPL bằng văn phạm BNF:\\
+    \small
+    \begin{tabular}{r l}
+        83) & \texttt{<Term> ::= <Factor> <Term2>} \\[6pt]
+        84) & \texttt{<Term2> ::= SB\_TIMES <Factor> <Term2>} \\
+        85) & \texttt{<Term2> ::= SB\_SLASH <Factor> <Term2>} \\
+        86) & \texttt{<Term2> ::= } $\varepsilon$
+    \end{tabular}
+    \pause
+    \vskip 1pt
+    \text{$\Rightarrow$ Mã giả:}
+    \begin{lstlisting}
+Type* compileTerm() {
+    Type* t1 = compileFactor()
+    while (Token == [SB_TIMES, SB_SLASH] )
+        /* eat(SB_TIMES) / eat(SB_SLASH) */ 
+        Type* t2 = compileFactor()
+        // Kiem tra t1, t2 cung kieu nguyen
+        checkIntType()
+    return t1
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt biểu thức (1/3)}
+    \Large
+    \begin{itemize}
+        \item Duyệt biểu thức: Nếu biểu thức có toán tử thì chỉ có thể có kiểu integer
+        \pause
+        \item Các biểu thức được biểu diễn như sau:
+        \begin{itemize}
+            \item $[+|-]\ <exp>\ \rightarrow\ exp:\ integer$
+            \item $[*|/]\ <term>\ \rightarrow\ term:\ integer$
+        \end{itemize}
+        \pause
+        \item \textbf{Chú ý: Nếu biểu thức không có toán tử, vẫn có thể trả ra kiểu char}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Kiểm tra sự nhất quán về kiểu - Duyệt biểu thức (2/3)}
+    Ta có biểu diễn biểu thức trong KPL bằng văn phạm BNF:\\
+    \small
+    \begin{tabular}{r l}
+        76) & \texttt{<Expression> ::= SB\_PLUS <Expression2>} \\
+        77) & \texttt{<Expression> ::= SB\_MINUS <Expression2>} \\
+        78) & \texttt{<Expression> ::= <Expression2>} \\[6pt]
+        79) & \texttt{<Expression2> ::= <Term> <Expression3>} \\[6pt]
+        80) & \texttt{<Expression3> ::= SB\_PLUS <Term> <Expression3>} \\
+        81) & \texttt{<Expression3> ::= SB\_MINUS <Term> <Expression3>} \\
+        82) & \texttt{<Expression3> ::= } $\varepsilon$
+    \end{tabular}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã giả chung:}
+    \begin{lstlisting}
+if (Token == [SB_PLUS, SB_MINUS] )
+    Type* t = compileExpression2()
+    // Kieu cua t phai la kieu nguyen (integer): 
+    checkIntType(t)
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Kiểm tra sự nhất quán về kiểu - Duyệt biểu thức (3/3)}
+    Ta có biểu diễn <Expression2> trong KPL bằng văn phạm BNF:\\
+    \small
+    \begin{tabular}{r l}
+        79) & \texttt{<Expression2> ::= <Term> <Expression3>} \\[6pt]
+        80) & \texttt{<Expression3> ::= SB\_PLUS <Term> <Expression3>} \\
+        81) & \texttt{<Expression3> ::= SB\_MINUS <Term> <Expression3>} \\
+        82) & \texttt{<Expression3> ::= } $\varepsilon$ \\[6pt]
+    \end{tabular}
+    \pause
+    \vskip 1pt
+    \text{$\Rightarrow$ Mã giả:}
+    \begin{lstlisting}
+Type* compileExpression2() {
+    Type* t1 = compileTerm()
+    while (Token == [SB_PLUS, SB_MINUS] )
+        /* eat(SB_PLUS) / eat(SB_MINUS) */
+        // t2 phai la kieu nguyen
+        Type* t2 = compileTerm()
+        // t2 phai la kieu nguyen
+    return t1
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt hàm/thủ tục (1/2)}
+    Gọi hàm/thủ tục trong KPL:
+    \pause
+    \begin{itemize}
+        \item Gọi thủ tục trong câu lệnh \textbf{\texttt{Call}}:
+        \begin{itemize}
+            \item Phát hiện từ khóa Call: \textbf{\texttt{if (lookAhead->TokenType == KW\_CALL)}}
+            \begin{itemize}
+                \item \textbf{\texttt{eat(KW\_CALL); eat(TK\_IDENT);}}
+                \item Ident đã khai báo là thủ tục? \\
+                $\rightarrow$ \textbf{\texttt{proc = checkDeclaredProcedure(curentTokent->String);}}
+                \item \textbf{\texttt{compileArguments(proc->procAttrs->paramList);}}
+            \end{itemize}
+        \end{itemize}
+        \pause
+        \item Gọi hàm ra sử dụng trong Factor
+        \begin{itemize}
+            \item Phát hiện ident: \textbf{\texttt{if (lookAhead->TokenType == TK\_IDENT)}}
+            \begin{itemize}
+                \item \textbf{\texttt{eat(KW\_CALL); eat(TK\_IDENT);}}
+                \item Ident đã được khai báo?\\
+                $\rightarrow$ \textbf{\texttt{obj = checkDeclaredIdent()}}
+                \item Nếu Ident là hàm? (\textbf{\texttt{obj->kind == OBJ\_FUNCTION}})\\
+                $\rightarrow$ \textbf{\texttt{compileArguments(obj->funcAttrs->paramList)}}\\
+                $\rightarrow$ \textbf{\texttt{type = obj->funcAttrs->returnType}} (Kiểu của factor)
+            \end{itemize}
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Kiểm tra sự nhất quán về kiểu - Duyệt hàm/thủ tục (2/2)}
+    \begin{itemize}
+        \item Danh sách tham số hình thức và tham số thực sự phải đồng nhất về số lượng, thứ tự và kiểu.\\
+        \pause
+        $\rightarrow$ \textbf{\texttt{void compileArguments(ObjectNode* paramList)}}\\
+        $\rightarrow$ \textbf{\texttt{void compileArgument(Object* param)}}
+        \begin{itemize}
+            \item Tham số hình thức: \textbf{\texttt{param->paramAttrs->type}}
+            \item Tham số thực sự: \textbf{\texttt{Type* compileExpression()}}
+        \end{itemize}
+        \pause
+        \item Nếu tham số hình thức là tham biến thì tham số thực tế phải là một biến (LValue)
+        \begin{itemize}
+            \item Tham biến:\\
+            $\rightarrow$ \textbf{\texttt{param->paramAttrs->kind == PARAM\_REFERENCE}}
+            \item Kiểu của tham biến:\\ 
+            $\rightarrow$ \textbf{\texttt{param->paramAttrs->type}}
+            \item Tham số truyền vào phải là LValue:\\
+            $\rightarrow$ Sử dụng hàm \textbf{\texttt{param->paramAttrs->kind == PARAM\_REFERENCE}} để kiểm tra
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Kiểm tra sự nhất quán về kiểu - Duyệt hàm/thủ tục - Chú ý}
+    \Large
+    \begin{itemize}
+        \item Chú ý đến đặc điểm về cú pháp khi danh sách tham số hình thức hay tham số thực sự là rỗng (không có cặp ngoặc đơn "()")
+        \begin{itemize}
+            \item Tham số hình thức: \textbf{\texttt{param->paramAttrs->type}}
+            \item Tham số thực sự: \textbf{\texttt{Type* compileExpression()}}
+        \end{itemize}
+        \item Cần kiểm tra tương ứng kiểu giữa tham số hình thức và tham số thực sự.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Kiểm tra sự nhất quán về kiểu trên mảng}
+    \begin{itemize}
+        \item Để xem xét kiểu phần tử của mảng thì cần duyệt chỉ số.
+        \item Xét hàm \textbf{\texttt{compileIndexes()}}: $(.<exp>.)\ \rightarrow\ exp:\ integer$
+        \item \textbf{Lưu ý đến số chiều của mảng khi duyệt chỉ số.}
+    \end{itemize}
+    \pause
+    \vskip 2mm
+    \text{$\Rightarrow$ Mã giả:}
+    \footnotesize
+    \begin{lstlisting}
+Type* compileIndexes(Type* arrayType) {
+    while (Token==SB_LSEL) {
+        eat(SB_LSEL)
+        Type* t = compileExpression();
+        checkIntType(t) // Kieu cua bieu thuc la nguyen (integer)
+
+        /* Neu mang co nhieu chieu, thi giam so chieu di: */
+        arrayType = arrayType->elementType;
+        eat(SB_RSEL)
+    }
+    return arrayType; // Kieu phan tu cua mang
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{Nhiệm vụ thực hành}
+    \Large
+    \begin{itemize}
+        \item Lập trình các hàm sau trong file \textbf{\texttt{semantics.c}}:
+        \begin{itemize}
+            \item \textbf{\texttt{void checkIntType(Type* type);}}
+            \item \textbf{\texttt{void checkCharType(Type* type);}}
+            \item \textbf{\texttt{void checkBasicType(Type* type);}}
+            \item \textbf{\texttt{void checkTypeEquality(Type* type1, Type* type2);}}\\
+            \quad \twemoji{cat face} Chú ý rằng đã có hàm \textbf{\texttt{compareType}}
+        \end{itemize}
+        \item Bổ sung các đoạn mã kiểm tra kiểu trong \textbf{\texttt{parser.c}} tương ứng với các luật kiểm tra kiểu kể trên.
+        \item Biên dịch và thử nghiệm với các ví dụ mẫu.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Ví dụ mẫu - Input}
+    \fontsize{7.2pt}{8pt}
+    \begin{minipage}{0.48\textwidth}
+        \begin{lstlisting}[keywordstyle=\color{black}, commentstyle=\color{black}]
+PROGRAM  EXAMPLE4;  (* ex4.kpl *)
+CONST MAX = 10;
+TYPE T = INTEGER;
+VAR  A : ARRAY(. 10 .) OF T;
+     N : INTEGER;
+     CH : CHAR;
+
+PROCEDURE INPUT;
+    VAR I : INTEGER;
+        TMP : INTEGER;
+    BEGIN
+    N := READI;
+    FOR I := 1 TO N DO
+        A(.I.) := READI;
+    END;
+
+PROCEDURE OUTPUT;
+    VAR I : INTEGER;
+    BEGIN
+    FOR I := 1 TO N DO
+        BEGIN
+        CALL WRITEI(A(.I.));
+        CALL WRITELN;
+        END
+    END;            
+        \end{lstlisting}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \begin{lstlisting}[keywordstyle=\color{black}, commentstyle=\color{black}]
+FUNCTION SUM : INTEGER;
+    VAR I: INTEGER;
+        S : INTEGER;
+    BEGIN
+        S := 0;
+        I := 1;
+
+        WHILE I <= N DO
+            BEGIN
+            S := S + A(.I.);
+            I := I + 1;
+            END
+    END;
+
+BEGIN
+    CH := 'y';
+
+    WHILE CH = 'y' DO
+        BEGIN
+        CALL INPUT;
+        CALL OUTPUT;
+        CALL WRITEI(SUM);
+        CH := READC;
+        END
+END.  (* ex4.kpl *)
+        \end{lstlisting}
+    \end{minipage}
+\end{frame}
+
+\begin{frame}{Ví dụ mẫu - Output}
+    Kết quả khi biên dịch chương trình \textbf{\texttt{ex4.kpl}}:
+    \begin{figure}
+        \centering
+        \includegraphics[width=1\textwidth]{img/sec3/output1.png}
+    \end{figure}
+\end{frame}

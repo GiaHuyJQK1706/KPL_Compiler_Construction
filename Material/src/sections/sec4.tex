@@ -1,0 +1,1486 @@
+\subsection{Tổng quan về sinh mã đích}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Sinh mã (Code Generation) là gì}
+    \begin{columns}
+        % Cột trái: Chứa hình, ảnh
+        \begin{column}{0.5\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                node distance=1.5cm,
+                every node/.style={draw, minimum width=3.5cm, minimum height=1cm, align=center},
+                highlight/.style={fill=green!40, thick},
+                arrow/.style={thick, ->, >=stealth}
+            ]
+        
+                % Các khối quá trình
+                \node (scanner) {Phân tích từ vựng \\ (Scanner)};
+                \node [below of=scanner] (parser) {Phân tích cú pháp \\ (Parser)};
+                \node [below of=parser] (semantics) {Phân tích ngữ nghĩa \\ (Semantics Analyzer)};
+                \node [below of=semantics, highlight, font=\bfseries] (codegen) {Sinh mã \& tối ưu mã \\ (Code Gen. \& Code Opt.)};
+        
+                % Các mũi tên
+                \draw [arrow] (scanner) -- (parser);
+                \draw [arrow] (parser) -- (semantics);
+                \draw [arrow] (semantics) -- (codegen);
+        
+            \end{tikzpicture}
+        \end{column}
+        
+        \pause
+        % Cột phải: Chứa nội dung gạch đầu dòng
+        \begin{column}{0.5\textwidth}
+            \begin{itemize}
+                \item \textbf{\textcolor{blue}{Sinh mã (Code Generation)}} là công đoạn biến đổi từ cấu trúc ngữ pháp của chương trình thành chuỗi các lệnh thực thi được của máy đích.
+                \pause
+                \item Cấu trúc ngữ pháp được quyết định bởi \textbf{\textcolor{blue}{bộ phân tích cú pháp (Parser)}}.
+                \pause
+                \item Các lệnh của máy đích được đặc tả bởi kiến trúc thực thi của máy đích. Ngôn ngữ KPL sử dụng \textbf{kiến trúc máy ngăn xếp}.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+%__________End of subsection 1__________
+
+\subsection{Máy ngăn xếp}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Máy ngăn xếp - Khái niệm}
+    Ngôn ngữ KPL sử dụng \textbf{kiến trúc máy ngăn xếp}. Chúng ta sẽ đề cập đến khái niệm máy ngăn xếp dưới đây:
+    \vspace{4mm}
+    \pause
+    \begin{itemize}
+        \item Máy ngăn xếp (Stack Calculator) là một hệ thống tính toán
+        \begin{itemize}
+            \item Sử dụng ngăn xếp để lưu trữ các kết quả trung gian của quá trình tính toán.
+            \item Kiến trúc đơn giản.
+            \item Bộ lệnh đơn giản.
+        \end{itemize}
+        \pause
+        \item Máy ngăn xếp có hai vùng bộ nhớ chính:
+        \begin{itemize}
+            \item \textbf{Khối lệnh:} Chứa mã thực thi của chương trình.
+            \item \textbf{Ngăn xếp:} Lưu trữ các kết quả trung gian.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Máy ngăn xếp - Minh họa}
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, minimum width=2.3cm, minimum height=0.5cm, anchor=west, text=black, font=\small},
+        bkg1/.style={fill=green!20, thick},
+        bkg2/.style={fill=yellow!20, thick},
+        labelstyle/.style={font=\bfseries\small\itshape},
+        arrow/.style={->, thick, line width=2.5pt, draw=blue},
+        arrowanno/.style={->, thick, line width=1pt}
+    ]
+    
+    % Khối Code buffer
+    \node[align=left, font=\bfseries] (pc) at (0,0) {PC};
+    \node[box, bkg1, right=1cm of pc] (int4) {INT 4};
+    \node[box, above=0pt of int4, bkg1] (j2) {J 2};
+    \node[box, below=0pt of int4, bkg1] (la04) {LA 0, 4};
+    \node[box, below=0pt of la04, bkg1] (lc1) {LC 1};
+    \node[box, below=0pt of lc1, bkg1] (st) {ST};
+    \node[box, below=0pt of st, minimum height=3cm, bkg1] (bacham) {...};
+    \draw[thick, draw=black] (j2.north west) rectangle (bacham.south east); % Viền
+    \node[below=4pt of bacham.south, font=\bfseries\normalsize] {Code buffer}; % Chú thích
+    \draw[arrow] (pc.east) -- (int4.west);
+    
+    \visible<2->{
+        % Khối Stack
+        \node[box, bkg2, right=4cm of j2] (rv) {RV};
+        \node[box, below=0pt of rv, bkg2] (dl) {DL};
+        \node[box, below=0pt of dl, bkg2] (ra) {RA};
+        \node[box, below=0pt of ra, bkg2] (sl) {SL};
+        \node[box, below=0pt of sl, bkg2] (p1) {P1};
+        \node[box, below=0pt of p1, bkg2] (p2) {P2};
+        \node[box, below=0pt of p2, bkg2] (v1) {V1};
+        \node[box, below=0pt of v1, bkg2] (v2) {V2};
+        \node[box, below=0pt of v2, bkg2] (tmp1) {tmp1};
+        \node[box, below=0pt of tmp1, minimum height=1cm, bkg2] (bacham2) {...};
+        \draw[thick, draw=black] (rv.north west) rectangle (bacham2.south east); % Viền
+        \node[below=4pt of bacham2.south, font=\bfseries\normalsize] {Stack}; % Chú thích
+
+        % Các thanh ghi stack
+        \node[right=1cm of rv, font=\bfseries] (b) {B};
+        \node[right=1cm of tmp1, font=\bfseries] (t) {T};
+        \draw[arrow] (b.west) -- (rv.east);
+        \draw[arrow] (t.west) -- (tmp1.east);
+
+        % Chú thích chiều tăng của thanh ghi t (Stack)
+        \node[coordinate, left=0.3cm of rv] (tmp01) {};
+        \node[coordinate, left=0.3cm of bacham2] (tmp02) {};
+        \draw[arrowanno] (tmp01.north) -- (tmp02.south);
+        \node[font=\footnotesize, text width=2.3cm, align=center, left=0.3cm of p1] {Chiều tăng của thanh ghi T};
+    }
+
+    \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Máy ngăn xếp - Thanh ghi}
+    \Large
+    Máy ngăn xếp có các thanh ghi sau:
+    \vspace{7mm}
+    \pause
+    \begin{itemize}
+        \item \textbf{PC (program counter):} con trỏ lệnh trỏ tới lệnh hiện tại đang thực thi trên bộ đệm chương trình.
+        \pause
+        \item \textbf{B (base):} con trỏ trỏ tới địa chỉ gốc của vùng nhớ cục bộ. Các biến cục bộ được truy xuất gián tiếp qua con trỏ này.
+        \pause
+        \item \textbf{T (top):} con trỏ trỏ tới đỉnh của (máy) ngăn xếp.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Máy ngăn xếp - Bản hoạt động}
+    Bản hoạt động (Tiếng Anh: Activation record / Stack frame) là gì?
+    \pause
+    \begin{itemize}
+        \item Bản hoạt động là không gian nhớ cấp phát cho mỗi chương trình con (hàm/thủ tục/chương trình chính) khi chúng được kích hoạt. Dùng để:
+        \pause
+        \begin{itemize}
+            \item Lưu giá trị các tham số.
+            \pause
+            \item Lưu giá trị biến cục bộ.
+            \pause
+            \item Lưu các thông tin khác (Các giá trị đặc biệt):
+            \begin{itemize}
+                \item \textbf{RV} - Giá trị trả về của hàm
+                \item \textbf{DL} - Địa chỉ cơ sở của bản hoạt động của chương trình con gọi tới (caller)
+                \item \textbf{RA} - Địa chỉ lệnh quay về khi kết thúc chương trình con
+                \item \textbf{SL} - Địa chỉ cơ sở của bản hoạt động của chương trình con bao ngoài 
+                \item \textbf{...}
+            \end{itemize}
+        \end{itemize}
+        \pause
+        \item Một chương trình con \textbf{có thể có một hoặc nhiều} bản hoạt động.
+    \end{itemize}
+    \pause
+    \twemoji{cat face} \textbf{Lưu ý:} Có thể xem một chương trình chính cũng là một chương trình con (dạng thủ tục) trong quá trình sinh mã đích. Vì vậy, trong chương trình nguồn KPL bất kỳ thì luôn có ít nhất một bản hoạt động trong stack.
+\end{frame}
+
+\begin{frame}{Máy ngăn xếp - Bản hoạt động - Các giá trị đặc biệt}
+    Trong bản hoạt động của ngôn ngữ KPL, có 4 giá trị đặc biệt:
+    \pause
+    \begin{itemize}
+        \item \textbf{RV} (\textbf{R}eturn \textbf{V}alue):
+        \begin{itemize}
+            \item Giá trị trả về (giá trị return).
+            \item Lưu trữ giá trị trả về cho mỗi hàm.
+        \end{itemize}
+        \pause
+        \item \textbf{DL} (\textbf{D}ynamic \textbf{L}ink):
+        \begin{itemize}
+            \item Địa chỉ cơ sở của bản hoạt động của chương trình con gọi tới nó (caller). 
+            \item Được sử dụng để hồi phục ngữ cảnh của chương trình gọi (caller) khi chương trình được gọi (callee) kết thúc.
+        \end{itemize}
+        \pause
+        \item \textbf{RA} (\textbf{R}eturn \textbf{A}ddress):
+        \begin{itemize}
+            \item Địa chỉ lệnh quay về khi kết thúc chương trình con 
+            \item Sử dụng để tìm tới lệnh tiếp theo của chương trình gọi (caller) khi chương trình được gọi (callee) kết thúc.
+        \end{itemize}
+        \pause
+        \item \textbf{SL} (\textbf{S}tatic \textbf{L}ink):
+        \begin{itemize}
+            \item Địa chỉ cơ sở của bản hoạt động của chương trình con bao ngoài.
+            \item Sử dụng để truy nhập các biến phi cục bộ.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Máy ngăn xếp - Bản hoạt động - Ví dụ}
+    \begin{columns}
+        \begin{column}{0.4\textwidth}
+            \fontsize{7pt}{7.5pt}
+            \begin{lstlisting}[keywordstyle=\color{black}]
+    Procedure P(I: integer);
+        Var a: integer;
+
+        (*Khai bao Q trong P*)
+        Function Q;
+            Var x: char;
+            Begin
+                ...
+                return ...
+            End;
+
+        (*Khai bao R trong P*)
+        Procedure R(X: integer);
+            Var y: char;
+            Begin
+                ...
+                y = Call Q;
+                ...
+            End;
+
+        (*Than thu tuc P*)
+        Begin
+            ...
+            Call R(1);
+            ...
+        End;
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.6\textwidth}
+            \begin{tikzpicture}[
+                box/.style={draw=none, minimum width=2cm, minimum height=0.2cm, anchor=west, text=black, font=\bfseries\tiny},
+                bkg1/.style={fill=green!20, thick},
+                bkg2/.style={fill=blue!20, thick},
+                bkg3/.style={fill=red!20, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow1/.style={->, thick, line width=1pt, draw=blue},
+                arrow2/.style={->, thick, line width=1pt, draw=red},
+                arrowanno/.style={<->, thick, line width=0.5pt}
+            ]
+            
+            \node[font=\bfseries\small] (stack) at (0,0) {Stack};
+            \node[box, right=18mm of stack] (bc1) {...};
+            \node[box, below=0pt of bc1, bkg1] (rv1) {RV};
+            \node[box, below=-3pt of rv1, bkg1] (dl1) {DL};
+            \node[box, below=-3pt of dl1, bkg1] (ra1) {RA};
+            \node[box, below=-3pt of ra1, bkg1] (sl1) {SL};
+            \node[box, below=-3pt of sl1, bkg1] (pri) {Param I};
+            \node[box, below=-3pt of pri, bkg1] (lca) {Local a};
+            \node[box, below=-3pt of lca, bkg1] (bc2) {...};
+            \draw[thick, draw=black] (bc1.north west) rectangle (bc1.south east);
+            \draw[thick, draw=black] (rv1.north west) rectangle (bc2.south east);
+            % Chu thich P Frame
+            \node[coordinate, right=8mm of rv1.north east] (f11) {};
+            \node[coordinate, right=8mm of bc2.south east] (f12) {};
+            \draw[arrowanno] (f11) -- (f12);
+            \node[font=\footnotesize, align=center, right=8mm of sl1] {P frame};
+
+            \visible<3-7>{
+                \node[box, below=0pt of bc2, bkg2] (rv2) {RV};
+                \node[box, below=-3pt of rv2, bkg2] (dl2) {DL};
+                \node[box, below=-3pt of dl2, bkg2] (ra2) {RA};
+                \node[box, below=-3pt of ra2, bkg2] (sl2) {SL};
+                \node[box, below=-3pt of sl2, bkg2] (prx) {Param X};
+                \node[box, below=-3pt of prx, bkg2] (lcy) {Local y};
+                \node[box, below=-3pt of lcy, bkg2] (bc3) {...};
+                \draw[thick, draw=black] (rv2.north west) rectangle (bc3.south east);
+                \node[coordinate, left=3mm of dl2] (tmp21) {};
+                \draw[arrow1] ([xshift=8mm]dl2.west) -- (tmp21) |- (rv1.north west);
+                \node[coordinate, left=6mm of sl2] (tmp22) {};
+                \draw[arrow1] ([xshift=8mm]sl2.west) -- (tmp22) |- (rv1.north west);
+                % Chu thich R Frame
+                \node[coordinate, right=8mm of rv2.north east] (f21) {};
+                \node[coordinate, right=8mm of bc3.south east] (f22) {};
+                \draw[arrowanno] (f21) -- (f22);
+                \node[font=\footnotesize, align=center, right=8mm of sl2] {R frame};
+            }
+
+            \visible<5-6>{
+                \node[box, below=0pt of bc3, bkg3] (rv3) {RV};
+                \node[box, below=-3pt of rv3, bkg3] (dl3) {DL};
+                \node[box, below=-3pt of dl3, bkg3] (ra3) {RA};
+                \node[box, below=-3pt of ra3, bkg3] (sl3) {SL};
+                \node[box, below=-3pt of sl3, bkg3] (lcx) {Local x};
+                \node[box, below=-3pt of lcx, bkg3] (bc4) {...};
+                \draw[thick, draw=black] (rv3.north west) rectangle (bc4.south east);
+                \node[coordinate, right=3mm of dl3] (tmp31) {};
+                \draw[arrow2] ([xshift=-8mm]dl3.east) -- (tmp31) |- (rv2.north east);
+                \node[coordinate, right=6mm of sl3] (tmp32) {};
+                \draw[arrow2] ([xshift=-8mm]sl3.east) -- (tmp32) |- (rv1.north east);
+                % Chu thich Q Frame
+                \node[coordinate, right=8mm of rv3.north east] (f31) {};
+                \node[coordinate, right=8mm of bc4.south east] (f32) {};
+                \draw[arrowanno] (f31) -- (f32);
+                \node[font=\footnotesize, align=center, right=8mm of ra3] {Q frame};
+            }
+
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+    \begin{tikzpicture}[remember picture, overlay,
+        arrow1/.style={->, thick, line width=1pt, draw=blue},
+        arrow2/.style={->, thick, line width=1pt, draw=red},
+        arrow3/.style={->, thick, line width=2pt, draw=green},
+    ]
+    \visible<3-7>{\draw[arrow1] (9.7,3.75) -- (7,3.75) -- (6,0.85) -- (1.6,0.85);}
+    \visible<5-6>{\draw[arrow2] (9.7,1.45) -- (7,1.45) -- (6,2.7) -- (2.3,2.7);}
+
+    \visible<1>{\draw[arrow3] (0.4,1.3) -- (1.4,1.3);}
+    \visible<2>{\draw[arrow3] (0.4,1.05) -- (1.4,1.05);}
+    \visible<3>{\draw[arrow3] (1,3.1) -- (2,3.1);}
+    \visible<4>{\draw[arrow3] (1,2.85) -- (2,2.85);}
+    \visible<5>{\draw[arrow3] (1,5.25) -- (2,5.25);}
+    \visible<6>{\draw[arrow3] (1,5) -- (2,5);}
+    \visible<7>{\draw[arrow3] (1,2.6) -- (2,2.6);}
+    \visible<8>{\draw[arrow3] (0.4,0.75) -- (1.4,0.75);}
+
+    \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[fragile]{Máy ngăn xếp - Lệnh máy}
+    \begin{itemize}
+        \item Chú ý: Mã máy ngăn xếp không phải là \textbf{mã 3 địa chỉ}
+        \pause
+        \item Lệnh máy có dạng: \textbf{\texttt{OP p q}}. Trong đó:
+        \begin{itemize}
+            \item \textbf{\texttt{OP}}: Mã lệnh.
+            \item \textbf{\texttt{p, q}}: Các toán hạng
+        \end{itemize}
+        \pause
+        \item Các toán hạng có thể tồn tại đầy đủ, có thể chỉ có 1 toán hạng, có thể không tồn tại.
+    \end{itemize}
+    \pause
+    \twemoji{cat face} {Ví dụ:}
+    \begin{columns}
+        \begin{column}{0.27\textwidth}
+            \scriptsize
+            \begin{lstlisting}
+Program ICTandHedspi;
+
+Begin
+    (* TODO *)
+End.
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.73\textwidth}
+            \begin{exampleblock}{Kết quả sinh mã máy ngăn xếp từ \texttt{ICTandHedspi}}
+                \begin{itemize}
+                    \item \textbf{\texttt{J 1}}: Nhảy đến địa chỉ 1
+                    \item \textbf{\texttt{LA 0, 4}}: Nạp địa chỉ từ số 0+4 lên đỉnh stack
+                    \item \textbf{\texttt{HL}}: Kết thúc chương trình
+                \end{itemize}
+            \end{exampleblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Máy ngăn xếp - Lệnh máy - Các lệnh cơ bản}
+    Dạng lệnh: \textbf{\texttt{OP p q}}
+    \vskip 3mm
+    \small
+    \renewcommand{\arraystretch}{1.3} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|p{8mm}|p{25mm}|p{7cm}|p{18mm}|}
+        \hline
+        \textbf{OP} & \textbf{Ý nghĩa} & \textbf{Cách thức thực thi} & \textbf{Ví dụ} \\
+        \hline
+        LA & Load Address & t:=t+1; s[t]:=base(p)+q; & \texttt{LA 0, 4} \\
+        \hline
+        LV & Load Value & t:=t+1; s[t]:=s[base(p)+q]; & \texttt{LV 0, 4} \\
+        \hline
+        LC & Load Constant & t:=t+1; s[t]:=q; & \texttt{LC 10} \\
+        \hline
+        LI & Load Indirect & s[t]:=s[s[t]]; & \texttt{LI}\\
+        \hline
+        INT & Increment T & t:=t+q; & \texttt{INT 5}\\
+        \hline
+        DCT & Decrement T & t:=t-q; & \texttt{DCT 4}\\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Máy ngăn xếp - Lệnh máy - Các lệnh chuyển điều khiển}
+    Dạng lệnh: \textbf{\texttt{OP p q}}
+    \vskip 3mm
+    \small
+    \renewcommand{\arraystretch}{1.3} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|p{8mm}|p{25mm}|>{\raggedright\arraybackslash}p{7cm}|p{18mm}|}
+        \hline
+        \textbf{OP} & \textbf{Ý nghĩa} & \textbf{Cách thức thực thi} & \textbf{Ví dụ} \\
+        \hline
+        J & Jump & pc:=q; & \texttt{J 1} \\
+        \hline
+        FJ & False Jump & if s[t]=0 then pc:=q; t:=t-1; & \texttt{FJ 7} \\
+        \hline
+        HL & Halt & Halt & \texttt{HL} \\
+        \hline
+        ST & Store & s[s[t-1]]:=s[t]; t:=t-2; & \texttt{ST} \\
+        \hline
+        CALL & Call & \makecell[l]{s[t+2]:=b; s[t+3]:=pc; s[t+4]:=base(p);\\b:=t+1; pc:=q;} & \texttt{CALL 6, 1}\\
+        \hline
+        EP & Exit Procedure & t:=b-1; pc:=s[b+2]; b:=s[b+1]; & \texttt{EP}\\
+        \hline
+        EF & Exit Function & t:=b; pc:=s[b+2]; b:=s[b+1]; & \texttt{EF}\\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Máy ngăn xếp - Lệnh máy - Các lệnh vào ra}
+    Dạng lệnh: \textbf{\texttt{OP p q}}
+    \vskip 3mm
+    \small
+    \renewcommand{\arraystretch}{1.2} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|p{8mm}|p{25mm}|>{\raggedright\arraybackslash}p{7cm}|p{18mm}|}
+        \hline
+        \textbf{OP} & \textbf{Ý nghĩa} & \textbf{Cách thức thực thi} & \textbf{Ví dụ} \\
+        \hline
+        RC & Read Character & \makecell[l]{Đọc 1 ký tự vào địa chỉ trên đỉnh stack (s[s[t]]);\\t:=t-1;} & \texttt{RC} \\
+        \hline
+        RI & Read Integer & \makecell[l]{Đọc 1 số nguyên vào địa chỉ trên đỉnh stack \\(s[s[t]]); t:=t-1;} & \texttt{RI} \\
+        \hline
+        WRC & Write Character & Write character from s[t]; t:=t-1; & \texttt{WRC} \\
+        \hline
+        WRI & Write Integer & Write integer from s[t]; t:=t-1; & \texttt{WRI}\\
+        \hline
+        WLN & New Line & CR \& LF (Write 0x10) & \texttt{WLN}\\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Máy ngăn xếp - Lệnh máy - Các lệnh tính toán}
+    Dạng lệnh: \textbf{\texttt{OP p q}}
+    \vskip 3mm
+    \small
+    \renewcommand{\arraystretch}{1.2} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|p{8mm}|>{\raggedright\arraybackslash}p{25mm}|p{7cm}|p{18mm}|}
+        \hline
+        \textbf{OP} & \textbf{Ý nghĩa} & \textbf{Cách thức thực thi} & \textbf{Ví dụ} \\
+        \hline
+        AD & Cộng & t:=t-1; s[t]:=s[t]+s[t+1]; & \texttt{AD} \\
+        \hline
+        SB & Trừ & t:=t-1; s[t]:=s[t]-s[t+1]; & \texttt{SB} \\
+        \hline
+        ML & Nhân & t:=t-1; s[t]:=s[t]*s[t+1]; & \texttt{ML} \\
+        \hline
+        DV & Chia & t:=t-1; s[t]:=s[t]/s[t+1]; & \texttt{DV}\\
+        \hline
+        NEG & Đảo dấu & s[t]:=-s[t]; & \texttt{NEG}\\
+        \hline
+        CV & \makecell[l]{Copy nội dung \\ ô đỉnh stack} & s[t+1]:=s[t]; t:=t+1; & \texttt{CV}\\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Máy ngăn xếp - Lệnh máy - Các lệnh so sánh}
+    Dạng lệnh: \textbf{\texttt{OP p q}}
+    \vskip 3mm
+    \small
+    \renewcommand{\arraystretch}{1.2} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|p{8mm}|>{\raggedright\arraybackslash}p{25mm}|>{\raggedright\arraybackslash}p{7cm}|p{18mm}|}
+        \hline
+        \textbf{OP} & \textbf{Ý nghĩa} & \textbf{Cách thức thực thi} & \textbf{Ví dụ} \\
+        \hline
+        EQ & Bằng nhau & \makecell[l]{t:=t-1;\\if s[t] = s[t+1] then s[t]:=1 else s[t]:=0;} & \texttt{EQ} \\
+        \hline
+        NE & Khác nhau & \makecell[l]{t:=t-1;\\if s[t] != s[t+1] then s[t]:=1 else s[t]:=0;} & \texttt{NE} \\
+        \hline
+        GT & Lớn hơn & \makecell[l]{t:=t-1;\\if s[t] > s[t+1] then s[t]:=1 else s[t]:=0;} & \texttt{GT} \\
+        \hline
+        LT & Nhỏ hơn & \makecell[l]{t:=t-1;\\if s[t] < s[t+1] then s[t]:=1 else s[t]:=0;} & \texttt{LT}\\
+        \hline
+        GE & \makecell[l]{Lớn hơn \\hoặc bằng} & \makecell[l]{t:=t-1;\\if s[t] >= s[t+1] then s[t]:=1 else s[t]:=0;} & \texttt{GE}\\
+        \hline
+        LE & \makecell[l]{Nhỏ hơn \\hoặc bằng} & \makecell[l]{t:=t-1;\\if s[t] <= s[t+1] then s[t]:=1 else s[t]:=0;} & \texttt{LE}\\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[fragile]{Mô phỏng hoạt động của máy ngăn xếp}
+    \begin{columns}
+        \begin{column}{0.2\textwidth}
+            \scriptsize
+            Ví dụ chương trình như sau:
+            \tiny
+            \begin{lstlisting}[keywordstyle=\color{black}]
+Program Vidu; 
+Var n: integer;
+Begin
+    n := 5;
+    n := 10*n;
+    CALL WRITEI(n);
+    CALL WRITELN;
+End. 
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.8\textwidth}
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=2cm, minimum height=0.5cm, text=black, font=\scriptsize, align=left},
+                bkg1/.style={fill=green!60, thick},
+                bkg2/.style={fill=yellow!20, thick},
+                bkg3/.style={fill=red!60, thick},
+                labelstyle/.style={font=\bfseries\small\itshape},
+                arrow1/.style={->, thick, line width=2.5pt, draw=blue},
+                arrow2/.style={->, thick, line width=1pt, draw=red},
+                arrowanno/.style={<->, thick, line width=0.5pt}
+            ]
+            
+            % Code buffer
+            \node (0) [box, minimum width=0.6cm] at (0,0) {};
+            \node (c0) [box, right=0pt of 0] {0: J 1};
+            \node (1) [box, below=0pt of 0, minimum width=0.6cm] {};
+            \node (c1) [box, right=0pt of 1] {1: INT 5};
+            \node (2) [box, below=0pt of 1, minimum width=0.6cm] {};
+            \node (c2) [box, right=0pt of 2] {2: LA 0, 4};
+            \node (3) [box, below=0pt of 2, minimum width=0.6cm] {};
+            \node (c3) [box, right=0pt of 3] {3: LC 5};
+            \node (4) [box, below=0pt of 3, minimum width=0.6cm] {};
+            \node (c4) [box, right=0pt of 4] {4: ST};
+            \node (5) [box, below=0pt of 4, minimum width=0.6cm] {};
+            \node (c5) [box, right=0pt of 5] {5: LA 0, 4};
+            \node (6) [box, below=0pt of 5, minimum width=0.6cm] {};
+            \node (c6) [box, right=0pt of 6] {6: LC 10};
+            \node (7) [box, below=0pt of 6, minimum width=0.6cm] {};
+            \node (c7) [box, right=0pt of 7] {7: LV 0, 4};
+            \node (8) [box, below=0pt of 7, minimum width=0.6cm] {};
+            \node (c8) [box, right=0pt of 8] {8: ML};
+            \node (9) [box, below=0pt of 8, minimum width=0.6cm] {};
+            \node (c9) [box, right=0pt of 9] {9: ST};
+            \node (10) [box, below=0pt of 9, minimum width=0.6cm] {};
+            \node (c10) [box, right=0pt of 10] {10: LV 0, 4};
+            \node (11) [box, below=0pt of 10, minimum width=0.6cm] {};
+            \node (c11) [box, right=0pt of 11] {11: WRI};
+            \node (12) [box, below=0pt of 11, minimum width=0.6cm] {};
+            \node (c12) [box, right=0pt of 12] {12: WLN};
+            \node (13) [box, below=0pt of 12, minimum width=0.6cm] {};
+            \node (c13) [box, right=0pt of 13] {13: HL};
+            \draw[thick, draw=black] (0.north west) rectangle (c13.south east); % Viền của code buffer
+
+            \node[box, minimum height=0.6cm, right=25mm of c0, bkg2] (s0) {};
+            \node[box, minimum height=0.6cm, below=0pt of s0, bkg2] (s1) {};
+            \node[box, minimum height=0.6cm, below=0pt of s1, bkg2] (s2) {};
+            \node[box, minimum height=0.6cm, below=0pt of s2, bkg2] (s3) {};
+            \node[box, minimum height=0.6cm, below=0pt of s3, bkg2] (s4) {};
+            \node[box, minimum height=0.6cm, below=0pt of s4, bkg2] (s5) {};
+            \node[box, minimum height=0.6cm, below=0pt of s5, bkg2] (s6) {};
+            \node[box, minimum height=0.6cm, below=0pt of s6, bkg2] (s7) {};
+            \node[box, minimum height=0.6cm, below=0pt of s7, bkg2] (s8) {};
+            \node[box, minimum height=0.8cm, below=0pt of s8, bkg2] (s9) {...};
+            \draw[thick, draw=black] (s0.north west) rectangle (s9.south east); % Viền của code buffer
+            
+            % Xử lý thanh ghi PC
+            \visible<1>{
+                \node[align=left, font=\bfseries, left=6mm of 0] (p0) {PC};
+                \draw[arrow1] (p0.east) -- (0.west);
+                \node[box, minimum width=0.6cm, bkg3] at (0) {};
+            }
+            \visible<2>{
+                \node[align=left, font=\bfseries, left=6mm of 1] (p1) {PC};
+                \draw[arrow1] (p1.east) -- (1.west);
+                \node[box, minimum width=0.6cm, bkg3] at (1) {};
+            }
+            \visible<3>{
+                \node[align=left, font=\bfseries, left=6mm of 2] (p2) {PC};
+                \draw[arrow1] (p2.east) -- (2.west);
+                \node[box, minimum width=0.6cm, bkg3] at (2) {};
+            }
+            \visible<4>{
+                \node[align=left, font=\bfseries, left=6mm of 3] (p3) {PC};
+                \draw[arrow1] (p3.east) -- (3.west);
+                \node[box, minimum width=0.6cm, bkg3] at (3) {};
+            }
+            \visible<5>{
+                \node[align=left, font=\bfseries, left=6mm of 4] (p4) {PC};
+                \draw[arrow1] (p4.east) -- (4.west);
+                \node[box, minimum width=0.6cm, bkg3] at (4) {};
+            }
+            \visible<6>{
+                \node[align=left, font=\bfseries, left=6mm of 5] (p5) {PC};
+                \draw[arrow1] (p5.east) -- (5.west);
+                \node[box, minimum width=0.6cm, bkg3] at (5) {};
+            }
+            \visible<7>{
+                \node[align=left, font=\bfseries, left=6mm of 6] (p6) {PC};
+                \draw[arrow1] (p6.east) -- (6.west);
+                \node[box, minimum width=0.6cm, bkg3] at (6) {};
+            }
+            \visible<8>{
+                \node[align=left, font=\bfseries, left=6mm of 7] (p7) {PC};
+                \draw[arrow1] (p7.east) -- (7.west);
+                \node[box, minimum width=0.6cm, bkg3] at (7) {};
+            }
+            \visible<9>{
+                \node[align=left, font=\bfseries, left=6mm of 8] (p8) {PC};
+                \draw[arrow1] (p8.east) -- (8.west);
+                \node[box, minimum width=0.6cm, bkg3] at (8) {};
+            }
+            \visible<10>{
+                \node[align=left, font=\bfseries, left=6mm of 9] (p9) {PC};
+                \draw[arrow1] (p9.east) -- (9.west);
+                \node[box, minimum width=0.6cm, bkg3] at (9) {};
+            }
+            \visible<11>{
+                \node[align=left, font=\bfseries, left=6mm of 10] (p10) {PC};
+                \draw[arrow1] (p10.east) -- (10.west);
+                \node[box, minimum width=0.6cm, bkg3] at (10) {};
+            }
+            \visible<12>{
+                \node[align=left, font=\bfseries, left=6mm of 11] (p11) {PC};
+                \draw[arrow1] (p11.east) -- (11.west);
+                \node[box, minimum width=0.6cm, bkg3] at (11) {};
+            }
+            \visible<13>{
+                \node[align=left, font=\bfseries, left=6mm of 12] (p12) {PC};
+                \draw[arrow1] (p12.east) -- (12.west);
+                \node[box, minimum width=0.6cm, bkg3] at (12) {};
+            }
+            \visible<14>{
+                \node[align=left, font=\bfseries, left=6mm of 13] (p13) {PC};
+                \draw[arrow1] (p13.east) -- (13.west);
+                \node[box, minimum width=0.6cm, bkg3] at (13) {};
+            }
+            \visible<15>{
+                \node[align=left, font=\bfseries, left=2mm of 13] {Finish};
+            }
+            
+            % Xử lý trạng thái lệnh máy ngăn xếp
+            \visible<2->{\node[box, minimum width=0.6cm, bkg1] at (0) {};}
+            \visible<3->{\node[box, minimum width=0.6cm, bkg1] at (1) {};}
+            \visible<4->{\node[box, minimum width=0.6cm, bkg1] at (2) {};}
+            \visible<5->{\node[box, minimum width=0.6cm, bkg1] at (3) {};}
+            \visible<6->{\node[box, minimum width=0.6cm, bkg1] at (4) {};}
+            \visible<7->{\node[box, minimum width=0.6cm, bkg1] at (5) {};}
+            \visible<8->{\node[box, minimum width=0.6cm, bkg1] at (6) {};}
+            \visible<9->{\node[box, minimum width=0.6cm, bkg1] at (7) {};}
+            \visible<10->{\node[box, minimum width=0.6cm, bkg1] at (8) {};}
+            \visible<11->{\node[box, minimum width=0.6cm, bkg1] at (9) {};}
+            \visible<12->{\node[box, minimum width=0.6cm, bkg1] at (10) {};}
+            \visible<13->{\node[box, minimum width=0.6cm, bkg1] at (11) {};}
+            \visible<14->{\node[box, minimum width=0.6cm, bkg1] at (12) {};}
+            \visible<15->{\node[box, minimum width=0.6cm, bkg1] at (13) {};}
+            
+            % Xử lý giá trị ngăn xếp
+            \visible<6-10>{\node[font=\bfseries\small, align=center] at (s4) {5};}
+            \visible<11->{\node[font=\bfseries\small, align=center] at (s4) {50};}
+            \visible<4-11>{\node[font=\bfseries\small, align=center] at (s5) {4};}
+            \visible<12->{\node[font=\bfseries\small, align=center] at (s5) {50};}
+            \visible<5-7>{\node[font=\bfseries\small, align=center] at (s6) {5};}
+            \visible<8-9>{\node[font=\bfseries\small, align=center] at (s6) {10};}
+            \visible<10->{\node[font=\bfseries\small, align=center] at (s6) {50};}
+            \visible<9->{\node[font=\bfseries\small, align=center] at (s7) {5};}
+
+            % Xử lý thanh ghi T
+            \visible<1-2>{
+                \node[align=left, font=\bfseries, left=1mm of s0] (tm1) {T=-1};
+            }
+            \visible<3, 6, 11, 13->{
+                \node[align=left, font=\bfseries, left=6mm of s4] (t4) {T=4};
+                \draw[arrow1] (t4.east) -- (s4.west);
+            }
+            \visible<4, 7, 12>{
+                \node[align=left, font=\bfseries, left=6mm of s5] (t5) {T=5};
+                \draw[arrow1] (t5.east) -- (s5.west);
+            }
+            \visible<5, 8, 10>{
+                \node[align=left, font=\bfseries, left=6mm of s6] (t6) {T=6};
+                \draw[arrow1] (t6.east) -- (s6.west);
+            }
+            \visible<9>{
+                \node[align=left, font=\bfseries, left=6mm of s7] (t7) {T=7};
+                \draw[arrow1] (t7.east) -- (s7.west);
+            }
+
+            % Xử lý thanh ghi B
+            \node[align=left, font=\bfseries, right=6mm of s0] (b0) {B=0};
+            \draw[arrow1] (b0.west) -- (s0.east);
+
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+%__________End of subsection 2__________
+
+\subsection{Vấn đề về xây dựng bộ sinh mã}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Xây dựng bộ sinh mã - cấu trúc của project}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.2} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|c|l|l|}
+        \hline
+        \textbf{STT} & \textbf{Tên tệp} & \textbf{Nội dung} \\
+        \hline
+        1 & Makefile & Quản lý Project \\
+        \hline
+        2 & scanner.c, scanner.h & Hỗ trợ phân tích từ vựng \\
+        \hline
+        3 & reader.h, reader.c & Đọc mã nguồn \\
+        \hline
+        4 & charcode.h, charcode.c & Phân loại ký tự \\
+        \hline
+        5 & token.h, token.c & Phân loại và nhận dạng token, từ khóa \\
+        \hline
+        6 & error.h, error.c & Thông báo lỗi \\
+        \hline
+        7 & parser.c, parser.h & Duyệt các cấu trúc chương trình nguồn \\
+        \hline
+        8 & debug.c, debug.h & In ấn thông tin để hỗ trợ gỡ lỗi \\
+        \hline
+        9 & symtab.c, symtab.h & Xây dựng bảng ký hiệu \\
+        \hline
+        10 & semantics.c, semantics.h & Hỗ trợ phân tích ngữ nghĩa \\
+        \hline
+        11 & instruction.c, instruction.h & Quản lý khối lệnh \\
+        \hline
+        12 & codegen.c, codegen.h & Hỗ trợ sinh mã các lệnh \\
+        \hline
+        13 & main.c & Tệp chương trình chính \\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Những thay đổi ở bảng ký hiệu khi xây dựng bộ sinh mã}
+    \large
+    \begin{itemize}
+        \item Thuộc tính mới của biến:
+        \begin{itemize}
+            \item \textbf{localOffset:} vị trí của biến trên frame cục bộ.
+            \item \textbf{scope:} phạm vi sử dụng của biến
+        \end{itemize}
+        \pause
+        \item Thuộc tính mới của tham số:
+        \begin{itemize}
+            \item \textbf{localOffset:} vị trí của tham số trên frame cục bộ.
+            \item \textbf{scope:} phạm vi sử dụng của tham số
+        \end{itemize}
+        \pause
+        \item Thuộc tính mới của chương trình/hàm/thủ tục:
+        \begin{itemize}
+            \item \textbf{codeAddress:} địa chỉ của lệnh đầu tiên của chương trình/hàm/thủ tục tương ứng trên Code buffer.
+            \item \textbf{frameSize:} kích thước của bản hoạt động tương ứng.
+            \item \textbf{paramCount:} số lượng tham số.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thêm mới thuộc tính của biến vào bảng ký hiệu}
+    \begin{itemize}
+        \item \textbf{localOffset:} vị trí của biến trên frame cục bộ.
+        \item \textbf{scope:} phạm vi sử dụng của biến
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã nguồn (C/C++):}
+    \begin{lstlisting}
+struct VariableAttributes_ {
+    Type *type;
+
+    // Add variable's new attributes
+    struct Scope_ *scope;
+    int localOffset;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thêm mới thuộc tính của tham số vào bảng ký hiệu}
+    \begin{itemize}
+        \item \textbf{localOffset:} vị trí của tham số trên frame cục bộ.
+        \item \textbf{scope:} phạm vi sử dụng của tham số
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã nguồn (C/C++):}
+    \begin{lstlisting}
+struct ParameterAttributes_ {
+    enum ParamKind kind;
+    Type *type;
+
+    // Add parameter's new attributes
+    struct Scope_ *scope;
+    int localOffset;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thêm mới thuộc tính của phạm vi vào bảng ký hiệu}
+    \begin{itemize}
+        \item \textbf{frameSize:} kích thước của bản hoạt động tương ứng.
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã nguồn (C/C++):}
+    \begin{lstlisting}
+struct Scope_ {
+    ObjectNode *objList;
+    Object *owner;
+    struct Scope_ *outer;
+
+    // Add scope's new attributes
+    int frameSize;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thêm mới thuộc tính của hàm vào bảng ký hiệu}
+    \begin{itemize}
+        \item \textbf{codeAddress:} địa chỉ của lệnh đầu tiên của hàm tương ứng trên Code buffer.
+        \item \textbf{paramCount:} số lượng tham số.
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã nguồn (C/C++):}
+    \begin{lstlisting}
+struct FunctionAttributes_ {
+    struct ObjectNode_ *paramList;
+    Type* returnType;
+    struct Scope_ *scope;
+
+    // Add function's new attributes
+    int paramCount;
+    CodeAddress codeAddress;
+};
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thêm mới thuộc tính của thủ tục vào bảng ký hiệu}
+    \begin{itemize}
+        \item \textbf{codeAddress:} địa chỉ của lệnh đầu tiên của thủ tục tương ứng trên Code buffer.
+        \item \textbf{paramCount:} số lượng tham số.
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã nguồn (C/C++):}
+    \begin{lstlisting}
+struct ProcedureAttributes_ {
+    struct ObjectNode_ *paramList;
+    struct Scope_* scope;
+
+    // Add procedure's new attributes
+    int paramCount;
+    CodeAddress codeAddress;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Thêm mới thuộc tính của chương trình vào bảng ký hiệu}
+    \begin{itemize}
+        \item \textbf{codeAddress:} địa chỉ của lệnh đầu tiên của chương trình trên Code buffer.
+    \end{itemize}
+    \pause
+    \vskip 4mm
+    \text{$\Rightarrow$ Mã nguồn (C/C++):}
+    \begin{lstlisting}
+struct ProgramAttributes_ {
+    struct Scope_ *scope;
+
+    // Add program's new attributes
+    CodeAddress codeAddress;
+};
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Module instruction (\texttt{instruction.h/instruction.c}) (1/2)}
+    \footnotesize
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{lstlisting}
+enum OpCode {
+    OP_LA,   // Load Address:    
+    OP_LV,   // Load Value:      
+    OP_LC,   // load Constant    
+    OP_LI,   // Load Indirect    
+    OP_INT,  // Increment t      
+    OP_DCT,  // Decrement t      
+    OP_J,    // Jump             
+    OP_FJ,   // False Jump       
+    OP_HL,   // Halt             
+    OP_ST,   // Store            
+    OP_CALL, // Call             
+    OP_EP,   // Exit Procedure   
+    OP_EF,   // Exit Function    
+    OP_RC,   // Read Char        
+    OP_RI,   // Read Integer     
+    OP_WRC,  // Write Char
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{lstlisting}
+    OP_WRI,  // Write Int        
+    OP_WLN,  // WriteLN          
+    OP_AD,   // Add              
+    OP_SB,   // Substract        
+    OP_ML,   // Multiple         
+    OP_DV,   // Divide           
+    OP_NEG,  // Negative         
+    OP_CV,   // Copy Top         
+    OP_EQ,   // Equal            
+    OP_NE,   // Not Equal        
+    OP_GT,   // Greater          
+    OP_LT,   // Less             
+    OP_GE,   // Greater or Equal 
+    OP_LE,   // Less or Equal    
+
+    OP_BP    // Break point.
+};
+            \end{lstlisting}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile, t]{Module instruction (\texttt{instruction.h/instruction.c}) (2/2)}
+    \scriptsize
+    \begin{columns}
+        \begin{column}{0.32\textwidth}
+            \begin{lstlisting}
+// Cau truc cua lenh
+struct Instruction_ {
+    enum OpCode op;
+    WORD p;
+    WORD q;
+};
+
+// Cau truc cua khoi ma
+struct CodeBlock_ {
+    Instruction* code;
+    int codeSize;
+    int maxSize;
+}
+            \end{lstlisting}
+        \end{column}
+        \begin{column}{0.68\textwidth}
+            \begin{lstlisting}
+CodeBlock* createCodeBlock(int maxSize);
+void freeCodeBlock(CodeBlock* codeBlock);
+
+int emitCode(CodeBlock* codeBlock, enum OpCode op, WORD p, WORD q);
+
+int emitLA(CodeBlock* codeBlock, WORD p, WORD q);
+int emitLV(CodeBlock* codeBlock, WORD p, WORD q);
+int emitLC(CodeBlock* codeBlock, WORD q);
+int emitLI(CodeBlock* codeBlock);
+/* int emit...(...); ... */
+
+int emitBP(CodeBlock* codeBlock);
+
+void printInstruction(Instruction* instruction);
+void printCodeBlock(CodeBlock* codeBlock);
+
+void loadCode(CodeBlock* codeBlock, FILE* f);
+void saveCode(CodeBlock* codeBlock, FILE* f);
+            \end{lstlisting}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Module codegen (\texttt{codegen.h/codegen.c}) (1/2)}
+    \fontsize{7.5pt}{8pt}
+    \begin{lstlisting}
+#define RESERVED_WORDS 4
+
+#define PROCEDURE_PARAM_COUNT(proc) (proc->procAttrs->numOfParams)
+#define PROCEDURE_SCOPE(proc) (proc->procAttrs->scope)
+#define PROCEDURE_FRAME_SIZE(proc) (proc->procAttrs->scope->frameSize)
+
+#define FUNCTION_PARAM_COUNT(func) (func->funcAttrs->numOfParams)
+#define FUNCTION_SCOPE(func) (func->funcAttrs->scope)
+#define FUNCTION_FRAME_SIZE(func) (func->funcAttrs->scope->frameSize)
+
+#define PROGRAM_SCOPE(prog) (prog->progAttrs->scope)
+#define PROGRAM_FRAME_SIZE(prog) (prog->progAttrs->scope->frameSize)
+
+#define VARIABLE_OFFSET(var) (var->varAttrs->localOffset)
+#define VARIABLE_SCOPE(var) (var->varAttrs->scope)
+
+#define PARAMETER_OFFSET(param) (param->paramAttrs->localOffset)
+#define PARAMETER_SCOPE(param) (param->paramAttrs->scope)
+
+#define RETURN_VALUE_OFFSET 0
+#define DYNAMIC_LINK_OFFSET 1
+#define RETURN_ADDRESS_OFFSET 2
+#define STATIC_LINK_OFFSET 3
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Module codegen (\texttt{codegen.h/codegen.c}) (2/2)}
+    \fontsize{7.2pt}{7.7pt}
+    \begin{lstlisting}
+int computeNestedLevel(Scope* scope);
+
+void genLA(int level, int offset);
+void genLV(int level, int offset);
+void genLC(WORD constant);
+void genLI(void);
+void genINT(int delta);
+void genDCT(int delta);
+Instruction* genJ(CodeAddress label);
+Instruction* genFJ(CodeAddress label);
+void genHL(void);
+void genST(void);
+void genCALL(int level, CodeAddress label);
+/* gen...(...) ... */
+
+void updateJ(Instruction* jmp, CodeAddress label);
+void updateFJ(Instruction* jmp, CodeAddress label);
+
+CodeAddress getCurrentCodeAddress(void);
+int isPredefinedProcedure(Object* proc);
+int isPredefinedFunction(Object* func);
+
+void initCodeBuffer(void);
+void printCodeBuffer(void);
+void cleanCodeBuffer(void);
+
+int serialize(char* fileName);
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{Những điều lưu ý khi xây dựng bộ sinh mã}
+    \large
+    \begin{columns}
+        \begin{column}{0.6\textwidth}
+            \begin{itemize}
+                \item Để đơn giản hóa, trong KPL, mỗi giá trị interger/char đều chiếm một word (4 bytes) trên ngăn xếp.
+                \pause
+                \vskip 7mm
+                \item Thứ tự các word trên 1 frame như sau:
+                \begin{itemize}
+                    \item 0: RV
+                    \item 1: DL
+                    \item 2: RA
+                    \item 3: SL
+                    \item 4 $\rightarrow$ 4+k-1: nếu có k tham số
+                    \item 4+k $\rightarrow$ 4+k+n-1: nếu có n biến cục bộ
+                \end{itemize}
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                box/.style={draw, minimum width=2.8cm, minimum height=0.5cm, anchor=west, text=black, font=\footnotesize\bfseries},
+                bkgcoloring/.style={fill=green!20, thick},
+                labelstyle/.style={font=\bfseries\normalsize\itshape},
+            ]
+
+            \node[box, align=left, bkgcoloring] (rv) at (0,0) {RV};
+            \node[box, below=0pt of rv, align=left, bkgcoloring] (dl) {DL};
+            \node[box, below=0pt of dl, align=left, bkgcoloring] (ra) {RA};
+            \node[box, below=0pt of ra, align=left, bkgcoloring] (sl) {SL};
+            \node[box, below=0pt of sl, align=left, minimum height=1cm, bkgcoloring] (para) {Các tham số};
+            \node[box, below=0pt of para, align=left, minimum height=1cm, bkgcoloring] (lv) {Các biến cục bộ};
+            \draw[thick, draw=black] (rv.north west) rectangle (lv.south east); % Viền
+            \node[below=6pt of lv.south, labelstyle] {Frame}; % Chủ thích dưới
+            \end{tikzpicture}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Giới thiệu bộ thông dịch KPLrun (KPLrun Interpreter)}
+    \begin{itemize}
+        \item KPLrun là bộ thông dịch cho Máy ngăn xếp của KPL. Cú pháp có dạng như sau:
+        \texttt{\textbf{\$ kplrun <source> [-s=stack-size] [-c=code-size] [-debug] [-dump]}}
+        \vskip 2mm
+        \pause
+        \item Trong đó:
+        \begin{itemize}
+            \item \texttt{\textbf{-s}}: Định nghĩa kích thước stack.
+            \item \texttt{\textbf{-c}}: Định nghĩa kích thước tối đa của mã nguồn.
+            \item \texttt{\textbf{-debug}}: Chế độ gỡ rối.
+            \item \texttt{\textbf{-dump}}: In ra mã đã được sinh ra theo dạng ASM.
+        \end{itemize}
+        \vskip 2mm
+        \pause
+        \item Trong chế độ gỡ rối (\texttt{\textbf{[-debug]}}), có thể có các lệnh:
+        \begin{itemize}
+            \item \texttt{\textbf{a}}: địa chỉ tuyệt đối của địa chỉ tương đối (level, offset).
+            \item \texttt{\textbf{v}}: giá trị tại địa chỉ tương đối (level,offset).
+            \item \texttt{\textbf{t}}: giá trị đầu ngăn xếp.
+            \item \texttt{\textbf{c}}: thoát khỏi chế độ gỡ rối.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+%__________End of subsection 3__________
+
+\subsection{Sinh mã cơ bản}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Sinh mã cơ bản - Những điều cần làm}
+    \LARGE
+    \begin{itemize}
+        \item Sinh mã cho lệnh gán (Assign (substitute) statement)
+        \item Sinh mã cho lệnh if (If statement)
+        \item Sinh mã cho lệnh while (While statement)
+        \item Sinh mã cho lệnh for (For statement)
+        \item Sinh mã cho điều kiện (Condition)
+        \item Sinh mã cho biểu thức (Expression)
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh gán}
+    \large
+    Lệnh gán: \texttt{\textbf{V := exp}}
+    \begin{lstlisting}
+<code of l-value v> // Dua dia chi cua v len stack
+<code of exp>       // Dua gia tri cua exp len stack
+ST                  // Store
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{Cú pháp của lệnh gán}
+    \large
+    \begin{align*}  % Sử dụng align* để không đánh số cho từng dòng trong môi trường align
+        & S \rightarrow id\ :=\ E\\
+        & E \rightarrow -E_\mathsf{2}\ |\ +E_\mathsf{2}\ |\ E_\mathsf{2}\\
+        & E_\mathsf{2} \rightarrow TE_\mathsf{3}\\
+        & E_\mathsf{3} \rightarrow +TE_\mathsf{3}\ |\ -TE_\mathsf{3}\ |\ \varepsilon\\
+        & T \rightarrow FT_\mathsf{2}\\
+        & T_\mathsf{2} \rightarrow *FT_\mathsf{2}\ |\ /FT_\mathsf{2}\ |\ \varepsilon\\
+        & F \rightarrow id\ |\ num\ |\ (E)\\
+    \end{align*}
+    (Trường hợp F là biến có chỉ số hoặc lời gọi hàm xét sau (Ở sinh mã nâng cao))
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh gán - Ở LValue}
+    \begin{lstlisting}
+case OBJ_VARIABLE:
+    genVariableAddress(var); // Add it
+
+    if (var->varAttrs->type->typeClass == TP_ARRAY) {
+        varType = compileIndexes(var->varAttrs->type);
+    } else
+        varType = var->varAttrs->type;
+    break;
+    /* ... */
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh gán - Ở Expression3}
+    \footnotesize
+    \begin{lstlisting}
+switch (lookAhead->tokenType) { 
+    case SB_PLUS:
+        eat(SB_PLUS);
+        checkIntType(argType1);
+        argType2 = compileTerm();
+        checkIntType(argType2);
+        genAD(); // Add it
+        resultType = compileExpression3(argType1);
+        break;
+    case SB_MINUS:
+        eat(SB_MINUS);
+        checkIntType(argType1);
+        argType2 = compileTerm();
+        checkIntType(argType2);
+        genSB(); // Add it
+        resultType = compileExpression3(argType1);
+        break;
+    /* ... */
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh gán - Ở Term2}
+    \footnotesize
+    \begin{lstlisting}
+switch (lookAhead->tokenType) { 
+    case SB_TIMES:
+        eat(SB_TIMES);
+        checkIntType(argType1);
+        argType2 = compileFactor();
+        checkIntType(argType2);
+        genML(); // Add it
+        resultType = compileTerm2(argType1);
+        break;
+    case SB_SLASH:
+        eat(SB_SLASH);
+        checkIntType(argType1);
+        argType2 = compileFactor();
+        checkIntType(argType2);
+        genDV(); // Add it
+        resultType = compileTerm2(argType1);
+        break;
+    /* ... */
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh if}
+    \small
+    Lệnh if (1 điều kiện): \texttt{\textbf{If <condition> Then <statement>;}}
+    \begin{lstlisting}
+    <code of condition> // Day gia tri dieu kien len stack
+    FJ L
+    <code of statement>
+L
+    ...
+    \end{lstlisting}
+    \vskip 2mm
+    Lệnh if (2 điều kiện): \texttt{\textbf{If <condition> Then <st1> Else <St2>;}}
+    \begin{lstlisting}
+    <code of condition> // Day gia tri dieu kien len stack
+    FJ L1
+    <code of st1>
+    J L2
+L1:
+    <code of st2>
+L2:
+    ...
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh while}
+    \large
+    Lệnh while: \texttt{\textbf{While <dk> Do <statement>}}
+    \begin{lstlisting}
+L1:
+    <code of dk>
+    FJ L2
+    <code of statement>
+    J L1
+L2:
+    ...
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Sinh mã cho câu lệnh for}
+    \small
+    Lệnh for: \texttt{\textbf{For v := <exp1> to <exp2> do <statement>}}
+    \begin{lstlisting}
+    <code of l-value v>
+    CV // Nhan doi dia chi cua v
+    <code of exp1>
+    ST // Luu gia tri dau cua v
+L1:
+    CV
+    LI // Lay gia tri cua v
+    <code of exp2>
+    LE
+    FJ L2
+    <code of statement>
+    CV;CV;LI;LC 1;AD;ST; // Tang v len 1
+    J L1
+L2:
+    DCT 1
+    ...
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{Nhiệm vụ cho sinh mã cơ bản}
+    \large
+    \begin{itemize}
+        \item Điền vào \texttt{\textbf{codegen.c}} (Tạm thời xem các biến đều nằm ở \textbf{mức 0} (trên frame hiện tại)):
+        \begin{itemize}
+            \item \texttt{\textbf{genVariableAddress(Object* var)}}: Đẩy địa chỉ một biến lên trên stack.
+            \begin{itemize}
+                \item Tính toán mức (lồng) của biến.
+                \item Tính toán vị trí offset của biến.
+                \item Sinh ra lệnh \textbf{LA}
+            \end{itemize}
+            \item \texttt{\textbf{genVariableValue(Object* var)}}: Đẩy giá trị một biến lên trên stack.
+            \begin{itemize}
+                \item Tính toán mức (level) của biến và offset của biến.
+                \item Sinh ra lệnh \textbf{LV}
+            \end{itemize}
+        \end{itemize}
+        \item Điền vào \texttt{\textbf{parser.c}}:
+        \begin{itemize}
+            \item Sinh mã l-value cho biến.
+            \item Sinh mã các câu lệnh: gán, if, while, for.
+            \item Sinh mã điều kiện.
+            \item Sinh mã biểu thức.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Ví dụ mẫu}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{lstlisting}[keywordstyle=\color{black}]
+Program Example5;
+
+Var j : Integer;
+    i : Integer;
+
+Begin
+    for i := 1 to 2 do
+        j := 1;
+End.
+            \end{lstlisting}
+        \end{column}
+        \pause
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[height=0.8\textheight]{img/sec4/output1.png}
+            \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+%__________End of subsection 4__________
+
+\subsection{Sinh mã nâng cao}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Sinh mã nâng cao - Những điều cần làm}
+    \LARGE
+    \begin{itemize}
+        \item Sinh mã cho địa chỉ/giá trị của biến (Bao gồm phi cục bộ).
+        \item Sinh mã cho địa chỉ/giá trị của tham số (Bao gồm phi cục bộ).
+        \item Sinh mã cho địa chỉ của giá trị trả về của hàm.
+        \item Sinh mã cho gọi hàm/thủ tục (Calling Function/Procedure).
+        \item Sinh mã cho các đối số (Arguments)
+        \item Xử lý mảng.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Sinh mã cho địa chỉ/giá trị của biến}
+    \begin{itemize}
+        \item Khi lấy địa chỉ/giá trị một biến cần tính đến phạm vi của biến
+        \pause
+        \begin{itemize}
+            \item Biến cục bộ: lấy từ Stack frame hiện tại
+            \item Biến phi cục bộ: lấy theo các StaticLink với cấp độ lấy theo "độ sâu" của phạm vi hiện tại so với phạm vi hiện thời.
+            \begin{itemize}
+                \item Hàm trả về độ sâu của biến: \textbf{\texttt{computeNestedLevel(Scope* scope)}}
+            \end{itemize}
+        \end{itemize}
+        \pause
+        \item Tìm vị trí biến trong stack:
+        \begin{itemize}
+            \item \textbf{\texttt{Level = computeNestedLevel(Scope* scope)}}
+            \item \textbf{\texttt{Offset = OFFFSET(Var)}}
+        \end{itemize}
+        \item Lấy giá trị của biến Var: \textbf{\texttt{genLV(Level, Offset)}}
+        \item Lấy địa chỉ của biến Var: \textbf{\texttt{genLA(Level, Offset)}}
+    \end{itemize}
+    \pause
+    \begin{block}{Sinh mã cho giá trị đặc biệt RV của hàm}
+        \begin{itemize}
+            \item \textbf{\texttt{Level =}} độ sâu từ phạm vi hiện tại đến phạm vi của hàm.
+            \item \textbf{\texttt{Offset = 0}} trong một bản hoạt động được chỉ định.
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}{Sinh mã cho địa chỉ/giá trị của tham số}
+    \begin{block}{Sinh mã cho địa chỉ của tham số. Trường hợp: khi \texttt{\textbf{LValue}} là một tham số}
+        \begin{itemize}
+            \item Tương tự như biến, hãy chú ý đến phạm vi của nó.
+            \item Việc lấy giá trị, còn phụ thuộc vào đây là tham trị hay tham biến:
+            \begin{itemize}
+                \item Gọi bởi tham trị: đẩy địa chỉ của tham số lên đỉnh của stack.
+                \item Gọi bởi tham biến: đẩy giá trị của tham số lên đỉnh của stack.
+            \end{itemize}
+        \end{itemize}
+    \end{block}
+    \vspace{6mm}
+    \pause
+    \begin{block}{Sinh mã cho giá trị của tham số. Trường hợp: khi tính giá trị của \texttt{\textbf{Factor}}}
+        \begin{itemize}
+            \item Như là một biến, hãy chú ý đến phạm vi của nó.
+            \item Việc này còn phụ thuộc vào đây là tham trị hay tham biến:
+            \begin{itemize}
+                \item Gọi bởi tham trị: đẩy giá trị của tham số lên stack.
+                \item Gọi bởi tham biến: đẩy giá trị nằm tại địa chỉ là giá trị của tham số vào stack.
+            \end{itemize}
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}{Sinh mã cho lời gọi hàm/thủ tục}
+    \begin{block}{Trường hợp hay gặp}
+        \begin{itemize}
+            \item Gọi một hàm: khi sinh mã cho \textbf{\texttt{factor}}
+            \item Gọi một thủ tục: khi sinh mã cho lệnh \textbf{\texttt{CallSt}}
+        \end{itemize}
+    \end{block}
+    \vspace{4mm}
+    \pause
+    \begin{exampleblock}{Cách giải quyết}
+        \begin{itemize}
+            \item Chỉ cần tính độ sâu giống như với biến hay tham số.
+            \item Chuẩn bị: xác định giá trị của các tham số
+            \begin{itemize}
+                \item Tăng giá trị của T lên 4 (bỏ qua RV, DL, RA, SL).
+                \item Sinh mã cho k đối số.
+                \item Giảm giá trị của T đi 4 + k.
+                \item Sinh mã cho lệnh CALL.
+            \end{itemize}
+        \end{itemize}
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Lệnh \textbf{\texttt{CALL(p, q)}}}
+    \large
+    \begin{itemize}
+        \item Cách thức hoạt động của lệnh \textbf{\texttt{CALL(p, q)}}:
+        \begin{tabular}{l l}
+            s[t+2]:=b; & // Lưu lại Dynamic Link (DL) \\
+            s[t+3]:=pc; & // Lưu lại Return Address (RA) \\
+            s[t+4]:=base(p); & // Lưu lại Static Link (SL) \\
+            b:=t+1; & // Base (B) mới, return value address mới \\
+            pc:=q; & // Nhảy đến địa chỉ lệnh mới \\
+        \end{tabular}
+        \vskip 4mm
+        \pause
+        \item \textbf{\texttt{CALL(p, q)}} gọi đến một hàm/thủ tục A nào đó yêu cầu 2 tham số:
+        \begin{itemize}
+            \item \textbf{\texttt{p}}: Độ sâu của câu lệnh CALL\\
+                                \quad = độ sâu của phạm vi ngoài của A\\
+                                \quad = độ sâu từ phạm vi hiện tại đến phạm vi ngoài của A. \textbf{\texttt{p}} cho biết Static Link (SL) của A
+            \item \textbf{\texttt{q}}: Địa chỉ của mã lệnh mới. Đó là địa chỉ đầu tiên của dãy lệnh cần thực hiện khi gọi A.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Các hoạt động khi lệnh \textbf{\texttt{CALL(p, q)}} được thực thi}
+    \begin{enumerate}
+        \item \textbf{\texttt{pc}} thay đổi thành codeAddress (địa chỉ bắt đầu) của chương trình con được gọi. \textbf{\texttt{/* pc = p */}}
+        \pause
+        \item Tăng \textbf{\texttt{pc}} lên 1 đơn vị. \textbf{\texttt{/* pc ++ */}}
+        \pause
+        \item Lệnh mã đầu tiên sẽ là lệnh nhảy \textbf{\texttt{J}} để bỏ qua mã lệnh khai báo cục bộ trong \alert{bộ đệm mã (Code buffer)}.
+        \pause
+        \item Câu lệnh tiếp theo sẽ là \textbf{\texttt{INT}} để tăng \textbf{\texttt{T}} chính xác theo kích thước của bản hoạt động để bỏ qua vùng ngăn xếp tương ứng với các tham số và biến cục bộ.
+        \pause
+        \item Thực hiện các lệnh tiếp theo và Stack sẽ thay đổi tương ứng với các lệnh tiếp theo đó.
+        \pause
+        \item Kết thúc:
+        \begin{enumerate}
+            \item Nếu là thủ tục (lệnh \textbf{\texttt{EP}}): giải phóng bản hoạt động đang hoạt động và đặt \textbf{\texttt{T}} vào đỉnh của bản hoạt động trước đó.
+            \item Nếu là hàm (lệnh \textbf{\texttt{EF}}): giải phóng bản hoạt động đang hoạt động, ngoại trừ giá trị trả về (RV) ở vị trí \textbf{\texttt{Offset = 0}}, đặt \textbf{\texttt{T}} tại vị trí \textbf{\texttt{Offset = 0}} đó.
+        \end{enumerate}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Sinh địa chỉ của phần tử mảng}
+    \begin{itemize}
+        \item Một biến mảng A nào đó được định nghĩa:\\
+        \quad \textbf{\texttt{A: array(.$\mathsf{n_1}$.) of array(.$\mathsf{n_2}$.) of ... of array(.$\mathsf{n_k}$.) of integer/char}}\\
+        sẽ chiếm $\mathsf{n_1*n_2*...*n_k}$ từ nhớ (ô nhớ) trên frame.
+        \pause
+        \item Phần tử A(.$\mathsf{i_1}$.)(.$\mathsf{i_2}$.)..(.$\mathsf{i_k}$.) được định vị tại địa chỉ:
+        \begin{equation*}
+            = \mathrm{\mathsf{A + \sum_{x=1}^{k-1} \left(i_x\prod_{y=x+1}^{k} n_y\right) + i_k}} = \mathrm{\mathsf{A + i_1n_2n_3..n_k + i_2n_3..n_k + ... + i_{k-1}n_k + i_k}}
+        \end{equation*}
+        \pause
+        \item Địa chỉ này được tính tích lũy theo tiến trình duyệt chỉ số.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Nhiệm vụ cho sinh mã nâng cao (1/2)}
+    \large
+    Bổ sung vào \textbf{\texttt{codegen.c}}
+    \begin{itemize}
+        \item \textbf{\texttt{int computeNestedLevel(Scope* scope);}}
+        \item \textbf{\texttt{void genVariableAddress(Object* var);}}
+        \item \textbf{\texttt{void genVariableValue(Object* var);}}
+        \item \textbf{\texttt{void genParameterAddress(Object* param);}}
+        \item \textbf{\texttt{void genParameterValue(Object* param);}}
+        \item \textbf{\texttt{void genReturnValueAddress(Object* func);}}
+        \item \textbf{\texttt{void genReturnValueValue(Object* func);}}
+        \item \textbf{\texttt{void genProcedureCall(Object* proc);}}
+        \item \textbf{\texttt{void genFunctionCall(Object* func);}}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Nhiệm vụ cho sinh mã nâng cao (2/2)}
+    \large
+    \begin{itemize}
+        \item Cập nhật các hàm sau trong \textbf{\texttt{parser.c}}
+        \begin{itemize}
+            \item \textbf{\texttt{Type* compileLValue(void);}}
+            \item \textbf{\texttt{void compileCallSt(void);}}
+            \item \textbf{\texttt{Type* compileFactor(void);}}
+            \item \textbf{\texttt{Type* compileIndexes(Type* arrayType);}}
+        \end{itemize}
+        \item Triển khai các hàm sau trong \textbf{\texttt{symtab.c}}
+        \begin{itemize}
+            \item \textbf{\texttt{int sizeOfType(Type* type);}}
+            \item \textbf{\texttt{void declareObject(Object* obj);}}
+        \end{itemize}
+    \end{itemize}
+\end{frame}

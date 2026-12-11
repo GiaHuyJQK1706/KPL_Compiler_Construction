@@ -1,0 +1,64 @@
+\documentclass[xcolor=dvipsnames, aspectratio=1610]{beamer} % Sử dụng lớp beamer với tùy chọn xcolor để hỗ trợ màu sắc và aspectratio để điều chỉnh tỷ lệ khung hình
+% Slide này phải dịch băng XeLaTeX hoặc LuaLaTeX, không thể dịch bằng pdfLaTeX
+
+\input{packages} % Các gói cần thiết
+\input{themes} % Các theme cho slide
+\input{footline} % Cài đặt footline (custom footer)
+
+\input{tikzs} % Cài đặt các gói và lệnh liên quan đến TikZ (để vẽ sơ đồ, biểu đồ, v.v.)
+\input{srccodestyle} % Cài đặt style cho hiển thị mã nguồn
+
+% Giới thiệu chung
+\title[Thực hành Xây dựng chương trình dịch]{\Huge Thực hành Xây dựng chương trình dịch}
+\subtitle{\large Kiến thức bổ trợ cho học phần Xây dựng chương trình dịch (IT3323)}
+\author[TS. Nguyễn Thị Thu Hương]{\LARGE \textbf{TS. Nguyễn Thị Thu Hương}}
+% \author[TS. Nguyễn Thị Thu Hương]{\LARGE \textbf{TS. Nguyễn Thị Thu Hương \texorpdfstring{\\ TA. Đỗ Gia Huy}{}}}
+% \author[HEDSPI Team]{\LARGE \textbf{HEDSPI Team}}
+\institute[Trường CNTT \& TT]{\Large Trường CNTT \& TT}
+\date[\today]{\Large \today}
+
+% Bắt đầu soạn thảo
+\begin{document}
+
+\begin{frame}
+\maketitle % trang đầu
+\end{frame}
+
+\input{introslide}
+
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[hideallsubsections]    % Giữ lại mục lớn
+\end{frame}
+
+\section{Phân tích từ vựng}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, hideothersubsections]    % Hiển thị mục section và các mục con subsection hiện tại
+\end{frame}
+
+\input{sections/sec1}
+
+\section{Phân tích cú pháp}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, hideothersubsections]    % Hiển thị mục section và các mục con subsection hiện tại
+\end{frame}
+
+\input{sections/sec2}
+
+\section{Phân tích ngữ nghĩa}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, hideothersubsections]    % Hiển thị mục section và các mục con subsection hiện tại
+\end{frame}
+
+\input{sections/sec3}
+
+\section{Sinh mã}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, hideothersubsections]    % Hiển thị mục section và các mục con subsection hiện tại
+\end{frame}
+
+\input{sections/sec4}
+
+\section*{}
+\input{outroslide}
+
+\end{document}

@@ -1,0 +1,1011 @@
+\subsection{Tổng quan về phân tích cú pháp}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Bộ phân tích cú pháp (Parser) là gì}
+    \begin{columns}
+        % Cột trái: Chứa hình, ảnh
+        \begin{column}{0.5\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                node distance=1.5cm,
+                every node/.style={draw, minimum width=3.5cm, minimum height=1cm, align=center},
+                highlight/.style={fill=green!40, thick},
+                arrow/.style={thick, ->, >=stealth}
+            ]
+        
+                % Các khối quá trình
+                \node (scanner) {Phân tích từ vựng \\ (Scanner)};
+                \node [below of=scanner, highlight, font=\bfseries] (parser) {Phân tích cú pháp \\ (Parser)};
+                \node [below of=parser] (semantics) {Phân tích ngữ nghĩa \\ (Semantics Analyzer)};
+                \node [below of=semantics] (codegen) {Sinh mã \& tối ưu mã \\ (Code Gen. \& Code Opt.)};
+        
+                % Các mũi tên
+                \draw [arrow] (scanner) -- (parser);
+                \draw [arrow] (parser) -- (semantics);
+                \draw [arrow] (semantics) -- (codegen);
+        
+            \end{tikzpicture}
+        \end{column}
+        
+        \pause
+        % Cột phải: Chứa nội dung gạch đầu dòng
+        \begin{column}{0.5\textwidth}
+            \begin{itemize}
+                \item Trong một chương trình dịch, thành phần thực hiện chức năng phân tích cú pháp gọi là \textbf{\textcolor{blue}{Parser}}.
+                \pause
+                \item \textbf{\textcolor{blue}{Parser}} có nhiệm vụ chính:
+                \begin{itemize}
+                    \item Kiểm tra cú pháp của chương trình nguồn (Cấu trúc cú pháp được biểu diễn bằng \textbf{văn phạm} hoặc \textbf{sơ đồ cú pháp}).
+                    \item Phát hiện và báo lỗi cú pháp.
+                    \item Phục vụ cho các pha sau (Compiler làm việc theo tiếp cận tựa cú pháp nên bộ cú pháp rất quan trọng, quyết định \textbf{tốc độ} của compiler).
+                \end{itemize}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[label=main]{Phân loại các bộ phân tích cú pháp của ngôn ngữ lập trình}
+    \centering
+    \begin{tikzpicture}[
+        every node/.style={draw, minimum width=3cm, minimum height=1cm, align=center},
+        arrow/.style={thick, ->, >=stealth}
+    ]
+        % Node chính
+        \node (parsing) {\Large Phân tích cú pháp \\ \Large (Parsing)};
+
+        % Hai nhánh con, dùng \visible<2-> để hiển thị từ lượt chiếu thứ 2 trở đi
+        \visible<2->{\node[below left=1cm and 0.5cm of parsing] (topdown) {\hyperlink{topdown}{\parbox{4cm}{\centering Phân tích từ trên xuống \\ (Top-down)}}};}  % Trong khối lệnh hyperlink trong gói hyperref, không được dùng \\ hay \newline để xuống dòng mà phải dùng \parbox
+        \visible<2->{\node[below right=1cm and 0.5cm of parsing] (bottomup) {\hyperlink{bottomup}{\parbox{4cm}{\centering Phân tích từ dưới lên \\ (Bottom-up)}}};}
+
+        % Mũi tên nối
+        \visible<2->{\draw[arrow] (parsing) -- (topdown);}
+        \visible<2->{\draw[arrow] (parsing) -- (bottomup);}
+    \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[label=topdown, t]{Phân tích cú pháp từ trên xuống (Top-down Parsing)}
+    \large
+    \begin{itemize}
+        \item Xây dựng cây phân tích cú pháp từ gốc xuống lá, đọc chương trình nguồn từ trái qua phải
+        \item Việc xây dựng cây dựa vào \textbf{suy dẫn trái}.
+        \pause
+        \item \textbf{Nếu một vế trái có nhiều hơn 1 vế phải, chọn vế phải nào cho các nút cấp dưới?}
+        \pause
+        \item \textbf{Ví dụ:} Văn phạm G với các sản xuất
+            \begin{columns}
+                \begin{column}{0.6\textwidth}
+                    \vspace{-13mm}
+                    \normalsize
+                    \begin{align*}  % Sử dụng align* để không đánh số cho từng dòng trong môi trường align
+                        &\textbf{G:} \\
+                            &\mathsf{(1)}: S \rightarrow aABe \\
+                            &\mathsf{(2, 3)}: A \rightarrow Abc\ |\ b \\
+                            &\mathsf{(4)}: B \rightarrow d \\
+                    \end{align*}        
+                \end{column}
+                \begin{column}{0.4\textwidth}
+                    \centering
+                    \includegraphics[width=0.75\textwidth]{img/sec2/figure1.png}
+                \end{column}    
+            \end{columns}
+    \end{itemize}
+\end{frame}
+
+% Frame Bottom-up
+\begin{frame}[label=bottomup, t]{Phân tích cú pháp từ dưới lên (Bottom-up Parsing)}
+    \large
+    \begin{itemize}
+        \item Xây dựng cây phân tích cú pháp từ lá lên gốc, đọc chương trình nguồn từ trái qua phải
+        \item Việc xây dựng cây dựa vào \textbf{suy dẫn phải}.
+        \pause
+        \item \textbf{Ví dụ:} Văn phạm G với các sản xuất:
+            \normalsize
+            \vspace{-1mm}
+            \begin{align*}  % Sử dụng align* để không đánh số cho từng dòng trong môi trường align
+                &\textbf{G:} \\
+                    &\mathsf{(1)}: S \rightarrow aABe \\
+                    &\mathsf{(2, 3)}: A \rightarrow Abc\ |\ b \\
+                    &\mathsf{(4)}: B \rightarrow d \\
+            \end{align*}
+    \end{itemize}
+    \vspace{-8mm}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.78\textwidth]{img/sec2/figure2.png}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Sơ đồ phương pháp phân tích cú pháp từ trên xuống}
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.4cm and 1cm,
+        every node/.style={draw, minimum width=3.5cm, minimum height=1cm, align=center, font=\bfseries},
+        arrow/.style={thick, ->, >=stealth}
+    ]
+        % Các nút
+        \node (topdown) {Top-Down \\ (phương pháp từ trên xuống)};
+        \node [below=of topdown] (recursive) {Recursive Descent \\ (Suy dẫn đệ quy)};
+        \node [below left=of recursive] (backtracking) {Back-tracking \\ (Quay lui)};
+        \node [below right=of recursive] (nonbacktracking) {Non Back-tracking \\ (Không quay lui)};
+        \node [below=of nonbacktracking] (predictive) {Predictive Parser \\ (Phân tích dự đoán)};
+        \node [below=of predictive] (llparser) {LL Parser \\ (Phân tích LL) };
+
+        % Các mũi tên
+        \draw [arrow] (topdown) -- (recursive);
+        \draw [arrow] (recursive) -- (backtracking);
+        \draw [arrow] (recursive) -- (nonbacktracking);
+        \draw [arrow] (nonbacktracking) -- (predictive);
+        \draw [arrow, densely dotted] (predictive) -- (llparser);
+    \end{tikzpicture}
+\end{frame}
+
+\begin{frame}[t]{Phương pháp phân tích từ trên xuống (1/2)}
+    \large
+    \begin{itemize}
+        \item Là phương pháp phân tích từ trên xuống, tức là vẽ cây từ gốc xuống lá.
+        \pause
+        \item Sử dụng các thủ tục có thể đệ quy, mỗi thủ tục cho một \textbf{ký hiệu không kết thúc}:
+        \begin{itemize}
+            \item Đầu tiên gọi thủ tục phân tích ký hiệu đầu.
+            \item Khi một ký hiệu không kết thúc có nhiều vế phải, mỗi vế phải là một nhánh trong thủ tục.
+            \item Sử dụng ký hiệu xem trước \textbf{\texttt{lookAhead}} để quyết định vế phải được chọn.
+        \end{itemize} 
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Phương pháp phân tích từ trên xuống (2/2)}
+    \large
+    Với mỗi luật (sản xuất) có dạng:
+    \begin{align*}  % Sử dụng align* để không đánh số cho từng dòng trong môi trường align
+        &\mathsf{<phrase1>} \rightarrow E
+    \end{align*}
+    thì bộ phân tích cú pháp có một hàm để phân tích luật E, có dạng tổng quát như sau:
+    \pause
+    \begin{lstlisting}
+void compilePhrase1() {
+    // Phan tich luat E
+} 
+    \end{lstlisting}
+    \pause
+    với: 
+    \begin{itemize}
+        \item E là một dãy có thể chứa ký hiệu \textbf{kết thúc} và \textbf{không kết thúc}.
+        \item Văn phạm cần \alert{\textbf{không đệ quy trái}}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Phân tích một luật (một vế phải)}
+    \large
+    \begin{itemize}
+        \item Một vế phải có thể gồm một dãy ký hiệu: $\mathsf{Y_1 Y_2 Y_3 \ldots Y_n}$ $\Rightarrow$ phải xem xét từng ký hiệu.
+        \pause
+        \item Mỗi ký hiệu \textbf{không kết thúc} tương ứng với một hàm \textbf{\texttt{compileY()}} với Y là ký hiệu không kết thúc.
+        \item Mỗi ký hiệu \textbf{kết thúc} tương ứng với một hàm \textbf{\texttt{eat(y)}} với y là ký hiệu kết thúc.
+        \pause
+        \item Để kiểm tra xem một ký hiệu có phải là ký hiệu kết thúc tiếp theo được sinh ra bằng cách áp dụng các luật cú pháp hay không, ta phải làm thế nào?
+        \pause
+        \\ $\Rightarrow$
+        \begin{itemize}
+            \item Ký hiệu kết thúc chính là từ tố do bộ \textbf{\textcolor{blue}{Scanner}} đưa ra.
+            \item Nếu biến \textbf{\texttt{lookAhead}} chứa ký hiệu tiếp theo đúng với văn phạm thì \textbf{chuyển xét từ tố mới}, ngược lại thì \alert{\textbf{báo lỗi}}.
+        \end{itemize}    
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Hàm \texttt{eat()}}
+    \vspace{-3mm}
+    \begin{itemize}
+        \item Mã giả hàm \textbf{\texttt{eat(y)}}:
+        \begin{lstlisting}[basicstyle=\ttfamily\color{black}, keywordstyle=\color{black}]
+eat(y) {
+    if (lookAhead == y)
+        then getNextToken()
+    else SyntaxError()
+}
+        \end{lstlisting}
+        \item Ví dụ trong ngôn ngữ C/C++ (Hàm \textbf{\texttt{eat(TokenType tokenType)}}):
+        \begin{lstlisting}
+void eat(TokenType tokenType) {
+    if (lookAhead->tokenType == tokenType) {
+        printToken(lookAhead); // In ra token
+        scan(); // Doc token tiep theo
+    } else missingToken(tokenType, lookAhead->lineNo, lookAhead->colNo); // Bao loi (Missing token)
+}
+        \end{lstlisting}    
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile, t]{Hàm \texttt{compileY()}}
+    \vspace{-3mm}
+    \begin{itemize}
+        \item Cho một ký hiệu không kết thúc Y với luật suy dẫn là $\mathsf{Y \rightarrow y_1 Y_2 Y_3 y_4 \ldots Y_n}$ (Với $Y_i$ là các ký hiệu không kết thúc và $y_i$ là các ký hiệu kết thúc). Khi đó, mã giả hàm \textbf{\texttt{compileY()}}:
+        \begin{lstlisting}[keywordstyle=\color{black}, commentstyle=\color{black}]
+compileY() {
+    eat(y1)
+    compileY2()
+    compileY3()
+    eat(y4)
+    // ...
+    compileYn()
+}
+        \end{lstlisting}
+    \end{itemize}
+\end{frame}
+%__________End of subsection 1__________
+
+\subsection{Cú pháp của ngôn ngữ KPL}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp}
+    \LARGE
+    \begin{itemize}
+        \item Là công cụ để mô tả cú pháp của ngôn ngữ lập trình dưới dạng đồ thị.
+        \item Mỗi sơ đồ cú pháp là một đồ thị định hướng với lối vào và lối ra xác định.
+        \item Mỗi sơ đồ cú pháp có một tên duy nhất.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (CT tổng thể, khối)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.85\textheight]{img/sec2/diagram1.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (Tham số, hằng không dấu)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/sec2/diagram2.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (Kiểu)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.85\textwidth]{img/sec2/diagram3.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (Lệnh)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[height=0.85\textheight]{img/sec2/diagram4.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (Biểu thức)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/sec2/diagram5.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (Thừa số, điều kiện)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.85\textwidth]{img/sec2/diagram6.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Sơ đồ cú pháp của ngôn ngữ KPL (Định danh, số...)}
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.85\textwidth]{img/sec2/diagram7.png}
+    \end{figure}    
+\end{frame}
+
+\begin{frame}{Biểu diễn bằng BNF}
+    \LARGE
+    \begin{itemize}
+        \item Chuyển từ tập sơ đồ cú pháp sang văn phạm.
+        \item Khử đệ quy trái (Đã thực hiện).
+        \item Phương pháp nhân tử trái (Đã thực hiện).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (1$\rightarrow$10 of 94)}
+    \begin{tabular}{r l}
+        01) & \texttt{<Prog> ::= KW\_PROGRAM TK\_IDENT SB\_SEMICOLON <Block> SB\_PERIOD} \\[7pt]
+        02) & \texttt{<Block> ::= KW\_CONST <ConstDecl> <ConstDecls> <Block2>} \\
+        03) & \texttt{<Block> ::= <Block2>} \\[6pt]
+        04) & \texttt{<Block2> ::= KW\_TYPE <TypeDecl> <TypeDecls> <Block3>} \\
+        05) & \texttt{<Block2> ::= <Block3>} \\[6pt]
+        06) & \texttt{<Block3> ::= KW\_VAR <VarDecl> <VarDecls> <Block4>} \\
+        07) & \texttt{<Block3> ::= <Block4>} \\[6pt]
+        08) & \texttt{<Block4> ::= <SubDecls> <Block5>} \\
+        09) & \texttt{<Block4> ::= <Block5>} \\[6pt]
+        10) & \texttt{<Block5> ::= KW\_BEGIN <Statements> KW\_END}
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (11$\rightarrow$22 of 94)}
+    \begin{tabular}{r l}
+        11) & \texttt{<ConstDecls> ::= <ConstDecl> <ConstDecls>} \\
+        12) & \texttt{<ConstDecls> ::= } $\varepsilon$ \\[6pt]
+        13) & \texttt{<ConstDecl> ::= TK\_IDENT SB\_EQUAL <Constant> SB\_SEMICOLON} \\[6pt]
+        14) & \texttt{<TypeDecls> ::= <TypeDecl> <TypeDecls>} \\
+        15) & \texttt{<TypeDecls> ::= } $\varepsilon$ \\[6pt]
+        16) & \texttt{<TypeDecl> ::= TK\_IDENT SB\_EQUAL <Type> SB\_SEMICOLON} \\[6pt]
+        17) & \texttt{<VarDecls> ::= <VarDecl> <VarDecls>} \\
+        18) & \texttt{<VarDecls> ::= } $\varepsilon$ \\[6pt]
+        19) & \texttt{<VarDecl> ::= TK\_IDENT SB\_COLON <Type> SB\_SEMICOLON} \\[6pt]
+        20) & \texttt{<SubDecls> ::= <FunDecl> <SubDecls>} \\
+        21) & \texttt{<SubDecls> ::= <ProcDecl> <SubDecls>} \\
+        22) & \texttt{<SubDecls> ::= } $\varepsilon$
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (23$\rightarrow$30 of 94)}
+    \begin{tabular}{r l}
+        23) & \texttt{<FunDecl> ::= KW\_FUNCTION TK\_IDENT <Params> SB\_COLON} \\ 
+            & \texttt{<BasicType> SB\_SEMICOLON <Block> SB\_SEMICOLON} \\[6pt]
+        24) & \texttt{<ProcDecl> ::= KW\_PROCEDURE TK\_IDENT <Params> SB\_SEMICOLON} \\ 
+            & \texttt{<Block> SB\_SEMICOLON} \\[6pt]
+        25) & \texttt{<Params> ::= SB\_LPAR <Param> <Params2> SB\_RPAR} \\
+        26) & \texttt{<Params> ::= } $\varepsilon$ \\[6pt]
+        27) & \texttt{<Params2> ::= SB\_SEMICOLON <Param> <Params2>} \\
+        28) & \texttt{<Params2> ::= } $\varepsilon$ \\[6pt]
+        29) & \texttt{<Param> ::= TK\_IDENT SB\_COLON <BasicType>} \\
+        30) & \texttt{<Param> ::= KW\_VAR TK\_IDENT SB\_COLON <BasicType>}
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (31$\rightarrow$39 of 94)}
+    \begin{tabular}{r l}
+        31) & \texttt{<Type> ::= KW\_INTEGER} \\
+        32) & \texttt{<Type> ::= KW\_CHAR} \\
+        33) & \texttt{<Type> ::= TK\_IDENT} \\
+        34) & \texttt{<Type> ::= KW\_ARRAY SB\_LSEL TK\_NUMBER SB\_RSEL KW\_OF <Type>} \\[6pt]
+        35) & \texttt{<BasicType> ::= KW\_INTEGER} \\
+        36) & \texttt{<BasicType> ::= KW\_CHAR} \\[6pt]
+        37) & \texttt{<UnsignedConstant> ::= TK\_NUMBER} \\
+        38) & \texttt{<UnsignedConstant> ::= TK\_IDENT} \\
+        39) & \texttt{<UnsignedConstant> ::= TK\_CHAR}
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (40$\rightarrow$45 of 94)}
+    \begin{tabular}{r l}
+        40) & \texttt{<Constant> ::= SB\_PLUS <Constant2>} \\
+        41) & \texttt{<Constant> ::= SB\_MINUS <Constant2>} \\
+        42) & \texttt{<Constant> ::= <Constant2>} \\
+        43) & \texttt{<Constant> ::= TK\_CHAR} \\[6pt]
+        44) & \texttt{<Constant2> ::= TK\_IDENT} \\
+        45) & \texttt{<Constant2> ::= TK\_NUMBER}
+    \end{tabular}    
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (46$\rightarrow$55 of 94)}
+    \begin{tabular}{r l}
+        46) & \texttt{<Statements> ::= <Statement> <Statements2>} \\[6pt]
+        47) & \texttt{<Statements2> ::= SB\_SEMICOLON <Statement> <Statements2>} \\
+        48) & \texttt{<Statements2> ::= } $\varepsilon$ \\[6pt]
+        49) & \texttt{<Statement> ::= <AssignSt>} \\
+        50) & \texttt{<Statement> ::= <CallSt>} \\
+        51) & \texttt{<Statement> ::= <GroupSt>} \\
+        52) & \texttt{<Statement> ::= <IfSt>} \\
+        53) & \texttt{<Statement> ::= <WhileSt>} \\
+        54) & \texttt{<Statement> ::= <ForSt>} \\
+        55) & \texttt{<Statement> ::= } $\varepsilon$
+    \end{tabular}    
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (56$\rightarrow$64 of 94)}
+    \begin{tabular}{r l}
+        56) & \texttt{<AssignSt> ::= <Variable> SB\_ASSIGN <Expression>} \\
+        57) & \texttt{<AssignSt> ::= TK\_IDENT SB\_ASSIGN <Expression>} \\[6pt]
+        58) & \texttt{<CallSt> ::= KW\_CALL TK\_IDENT <Arguments>} \\[6pt]
+        59) & \texttt{<GroupSt> ::= KW\_BEGIN <Statements> KW\_END} \\[6pt]
+        60) & \texttt{<IfSt> ::= KW\_IF <Condition> KW\_THEN <Statement> <ElseSt>} \\[6pt]
+        61) & \texttt{<ElseSt> ::= KW\_ELSE <Statement>} \\
+        62) & \texttt{<ElseSt> ::= } $\varepsilon$ \\[6pt]
+        63) & \texttt{<WhileSt> ::= KW\_WHILE <Condition> KW\_DO <Statement>} \\
+        64) & \texttt{<ForSt> ::= KW\_FOR TK\_IDENT SB\_ASSIGN <Expression> KW\_TO} \\
+            & \texttt{<Expression> KW\_DO <Statement>}
+    \end{tabular}    
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (65$\rightarrow$75 of 94)}
+    \begin{tabular}{r l}
+        65) & \texttt{<Arguments> ::= SB\_LPAR <Expression> <Arguments2> SB\_RPAR} \\
+        66) & \texttt{<Arguments> ::= } $\varepsilon$ \\[6pt]
+    
+        67) & \texttt{<Arguments2> ::= SB\_COMMA <Expression> <Arguments2>} \\
+        68) & \texttt{<Arguments2> ::= } $\varepsilon$ \\[6pt]
+    
+        69) & \texttt{<Condition> ::= <Expression> <Condition2>} \\[6pt]
+    
+        70) & \texttt{<Condition2> ::= SB\_EQ <Expression>} \\
+        71) & \texttt{<Condition2> ::= SB\_NEQ <Expression>} \\
+        72) & \texttt{<Condition2> ::= SB\_LE <Expression>} \\
+        73) & \texttt{<Condition2> ::= SB\_LT <Expression>} \\
+        74) & \texttt{<Condition2> ::= SB\_GE <Expression>} \\
+        75) & \texttt{<Condition2> ::= SB\_GT <Expression>}
+    \end{tabular}    
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (76$\rightarrow$82 of 94)}
+    \begin{tabular}{r l}
+        76) & \texttt{<Expression> ::= SB\_PLUS <Expression2>} \\
+        77) & \texttt{<Expression> ::= SB\_MINUS <Expression2>} \\
+        78) & \texttt{<Expression> ::= <Expression2>} \\[6pt]
+        79) & \texttt{<Expression2> ::= <Term> <Expression3>} \\[6pt]
+        80) & \texttt{<Expression3> ::= SB\_PLUS <Term> <Expression3>} \\
+        81) & \texttt{<Expression3> ::= SB\_MINUS <Term> <Expression3>} \\
+        82) & \texttt{<Expression3> ::= } $\varepsilon$ \\[6pt]
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{Văn phạm của ngôn ngữ KPL biểu diễn bằng BNF (83$\rightarrow$94 of 94)}
+    \begin{tabular}{r l}
+        83) & \texttt{<Term> ::= <Factor> <Term2>} \\[6pt]
+        84) & \texttt{<Term2> ::= SB\_TIMES <Factor> <Term2>} \\
+        85) & \texttt{<Term2> ::= SB\_SLASH <Factor> <Term2>} \\
+        86) & \texttt{<Term2> ::= } $\varepsilon$ \\[6pt]
+        87) & \texttt{<Factor> ::= <UnsignedConstant>} \\
+        88) & \texttt{<Factor> ::= <Variable>} \\
+        89) & \texttt{<Factor> ::= <FunctionApplication>} \\
+        90) & \texttt{<Factor> ::= SB\_LPAR <Expression> SB\_RPAR} \\[6pt]
+        91) & \texttt{<Variable> ::= TK\_IDENT <Indexes>} \\[6pt]
+        92) & \texttt{<FunctionApplication> ::= TK\_IDENT <Arguments>} \\[6pt]
+        93) & \texttt{<Indexes> ::= SB\_LSEL <Expression> SB\_RSEL <Indexes>} \\
+        94) & \texttt{<Indexes> ::= } $\varepsilon$
+    \end{tabular}    
+\end{frame}
+
+\begin{frame}[fragile, t]{Vào, ra trong ngôn ngữ KPL}
+    \begin{itemize}
+        \item \textbf{Vào:} Dùng các hàm:
+        \begin{itemize}
+            \item \textbf{\texttt{ReadI}}: Đọc một số nguyên. Không tham số
+            \item \textbf{\texttt{ReadC}}: Đọc một ký tự. Không tham số
+        \end{itemize}
+        \item \textbf{Ra:} Dùng các hàm:
+        \begin{itemize}
+            \item \textbf{\texttt{WriteI}}: In một số nguyên. Một tham số
+            \item \textbf{\texttt{WriteC}}: In một ký tự. Một tham số
+            \item \textbf{\texttt{WriteLn}}: In một ký tự xuống dòng
+        \end{itemize} 
+    \end{itemize}
+    \pause
+    \begin{exampleblock}{Ví dụ}
+        \begin{lstlisting}[frame=none, keywordstyle=\color{black}, commentstyle=\color{black}]
+a := ReadI; (*Nhap so nguyen a*)
+WriteI(a); (*In so nguyen a*)
+WriteLn; (*Xuong dong*)
+c := ReadC; (*Nhap ky tu c*)
+WriteC(c); (*In ky tu c*)
+        \end{lstlisting}
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Ví dụ: Viết chương trình KPL}
+    \LARGE
+    Hãy lập trình bằng ngôn ngữ KPL để thực hiện các công việc sau:
+    \begin{itemize}
+        \item Viết hàm tính bình phương của một số nguyên.
+        \item Viết một chương trình hoàn chỉnh tính tổng bình phương của n số tự nhiên đầu tiên (Sử dụng hàm tính bình phương đã tạo ở công việc trên). N đọc từ bàn phím. In kết quả ra.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Ví dụ: Viết chương trình KPL - lời giải}
+    \scriptsize
+    \begin{lstlisting}[keywordstyle=\color{black}, commentstyle=\color{black}]
+program example;
+(* Sum of the squares of the first n natural numbers *)
+var n : integer;
+    i: integer;
+    sum: integer;
+(* Function to calculate the square of a number *)
+function f(k : integer) : integer;
+begin
+    f := k * k;
+end;
+(* Main program *)
+BEGIN
+    n := readI;
+    sum :=0;
+    for i:=1 to n do
+        sum:= sum + f(i);
+    call writeln;
+    call writeI(sum);
+END. (* example *)
+    \end{lstlisting}    
+\end{frame}
+%__________End of subsection 2__________
+
+\subsection{Xây dựng bộ phân tích cú pháp}
+\begin{frame}[t]{Nội dung chính}
+    \tableofcontents[currentsection, currentsubsection, subsectionstyle=show/shaded/hide]
+\end{frame}
+
+\begin{frame}[t]{Phương pháp cài đặt bộ PTCP của KPL}
+    \vspace{-3mm}
+    \begin{itemize}
+        \item Nhìn chung thì văn phạm KPL là \textbf{văn phạm LL(1)}.
+        \item Thiết kế bộ phân tích cú pháp từ trên xuống (Top-down Parsing).
+        \begin{itemize}
+            \item Biến \texttt{lookAhead}.
+            \item Phân tích ký hiệu kết thúc (Dùng hàm \texttt{eat()}).
+            \item Phân tích ký hiệu không kết thúc.
+            \begin{itemize}
+                \item Xây dựng bảng phân tích cú pháp.
+                \item Tìm các tập FIRST() và FOLLOW().
+            \end{itemize} 
+        \end{itemize}
+    \end{itemize}
+    \pause
+    Ví dụ: Chứng minh đoạn văn phạm trên là LL(1):
+    \begin{tabular}{r l l}
+        02) & \texttt{<Block> ::= KW\_CONST <ConstDecl> <ConstDecls> <Block2>} & (VP02)\\
+        03) & \texttt{<Block> ::= <Block2>} & (VP03)
+    \end{tabular}
+    \pause
+    \begin{exampleblock}{Lời giải}
+        \footnotesize
+        $\text{FIRST(VP02)} = \{ \text{KW\_CONST} \} $\\
+        $\text{FIRST(VP03)} = \{ \text{KW\_TYPE, KW\_VAR, KW\_FUNCTION, KW\_PROCEDURE, KW\_BEGIN} \} $\\
+        $\text{FIRST(VP02)} \cap \text{FIRST(VP03)} = \varnothing$ \\
+        LookAhead = KW\_BEGIN $\Rightarrow$ VP03 được chọn $\Rightarrow$ LL(1) [đpcm]
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Xây dựng Parser - cấu trúc của project}
+    \centering
+    \renewcommand{\arraystretch}{1.3} % Tăng khoảng cách giữa các dòng
+    \begin{tabular}{|c|l|l|}
+        \hline
+        \textbf{STT} & \textbf{Tên tệp} & \textbf{Nội dung} \\
+        \hline
+        1 & Makefile & Project \\
+        \hline
+        2 & scanner.c, scanner.h & Phân tích từ vựng \\
+        \hline
+        3 & reader.h, reader.c & Đọc mã nguồn \\
+        \hline
+        4 & charcode.h, charcode.c & Phân loại ký tự \\
+        \hline
+        5 & token.h, token.c & Phân loại và nhận dạng token, từ khóa \\
+        \hline
+        6 & error.h, error.c & Thông báo lỗi \\
+        \hline
+        7 & parser.c, parser.h & Duyệt các cấu trúc chương trình nguồn \\
+        \hline
+        8 & main.c & Tệp chương trình chính \\
+        \hline
+    \end{tabular}
+\end{frame}
+
+\begin{frame}[fragile, t]{Biến \texttt{lookAhead}: Xem trước một token}
+    Biến \texttt{lookAhead} là biến dùng để đọc từ tố tiếp sau trên chương trình nguồn.
+\scriptsize
+    \begin{lstlisting}
+Token *currentToken;
+Token *lookAhead;
+
+void scan(void) {
+    Token* tmp = currentToken;
+    currentToken = lookAhead;
+    lookAhead = getValidToken(); // Them vao bo phan tich tu vung
+    free(tmp);  // Giai phong bo nho
+}
+    \end{lstlisting}
+\normalsize
+    Thêm hàm \texttt{getValidToken()} vào bộ phân tích từ vựng
+\scriptsize
+    \begin{lstlisting}
+Token* getValidToken(void) {
+    Token* token = getToken();
+    while (token->tokenType == TK_NONE) {
+        free(token);    // Giai phong bo nho
+        token = getToken();
+    }
+    return token;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Hàm \texttt{eat()}: Duyệt ký hiệu kết thúc}
+    Hàm \texttt{eat()} dùng để duyệt ký hiệu kết thúc. Dưới đây là các cài đặt hàm \texttt{eat()} bằng ngôn ngữ C/C++:
+\footnotesize
+    \begin{lstlisting}
+void eat(TokenType tokenType) {
+    if (lookAhead->tokenType == tokenType) {
+        printToken(lookAhead); // In ra token
+        scan(); // Doc token tiep theo
+    } else {
+        missingToken(tokenType, lookAhead->lineNo, lookAhead->colNo); 
+        // Bao loi: Missing token
+    }
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Khởi tạo bộ phân tích cú pháp}
+\footnotesize
+    \begin{lstlisting}
+int compile(char *fileName) {
+    if (openInputStream(fileName) == IO_ERROR) return IO_ERROR;
+
+    currentToken = NULL;
+    lookAhead = getValidToken();
+    compileProgram();
+
+    // printf("Compile (Parsing) successfully!\n");
+
+    free(currentToken);
+    free(lookAhead);
+    closeInputStream();
+    return IO_SUCCESS;
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Phân tích một ký hiệu không kết thúc, có một vế phải}
+\text{Ví dụ: Luật cho \alert{Program} (<Prog>):}\\
+    \begin{tabular}{r l}
+        01) & \texttt{<Prog> ::= KW\_PROGRAM TK\_IDENT SB\_SEMICOLON <Block> SB\_PERIOD}
+    \end{tabular}\\
+\pause
+\text{$\Rightarrow$ Cách cài đặt:}
+\footnotesize
+    \begin{lstlisting}
+void compileProgram(void) {
+    assert("Parsing a Program ....");
+    eat(KW_PROGRAM);
+    eat(TK_IDENT);
+    eat(SB_SEMICOLON);
+    compileBlock();
+    eat(SB_PERIOD);
+    assert("Program parsed!");
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Phân tích một ký hiệu không kết thúc, có nhiều hơn một vế phải}
+\text{Ví dụ: Luật cho \alert{BasicType} (<BasicType>):} \\
+    \begin{tabular}{r l}
+        35) & \texttt{<BasicType> ::= KW\_INTEGER} \\
+        36) & \texttt{<BasicType> ::= KW\_CHAR}
+    \end{tabular}\\
+\pause
+\text{$\Rightarrow$ Cách cài đặt:}
+\scriptsize
+    \begin{lstlisting}
+void compileBasicType(void) {
+    switch (lookAhead->tokenType) {
+        case KW_INTEGER:
+            eat(KW_INTEGER);
+            break;
+        case KW_CHAR:
+            eat(KW_CHAR);
+            break;
+        default:
+            error(ERR_INVALIDBASICTYPE, lookAhead->lineNo, lookAhead->colNo);
+            break;
+    }
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile, t]{Phân tích Statement - tìm các tập FIRST và FOLLOW}
+    \text{Ví dụ: Luật cho \alert{Statement} (<Statement>):} \\
+        \begin{tabular}{r l}
+            49) & \texttt{<Statement> ::= <AssignSt>} \\
+            50) & \texttt{<Statement> ::= <CallSt>} \\
+            51) & \texttt{<Statement> ::= <GroupSt>} \\
+            52) & \texttt{<Statement> ::= <IfSt>} \\
+            53) & \texttt{<Statement> ::= <WhileSt>} \\
+            54) & \texttt{<Statement> ::= <ForSt>} \\
+            55) & \texttt{<Statement> ::= } $\varepsilon$
+        \end{tabular}\\
+    \pause
+    \begin{exampleblock}{Phân tích luật cho Statement}
+        \scriptsize
+        Statement: 7 vế phải trong đó có 1 vế phải là xâu rỗng\\
+        $\text{FIRST(VP49)} = \{ \text{TK\_IDENT} \} $\\
+        $\text{FIRST(VP50)} = \{ \text{KW\_CALL} \} $\\
+        $ ... $\\
+        $\text{FIRST(VP55)} = \varepsilon $\\
+        $\text{FOLLOW(<Statement>)} = \{ \text{SB\_SEMICOLON, KW\_END, KW\_ELSE} \} $\\
+        \footnotesize
+        $\Rightarrow$ Phần văn phạm trên thỏa LL(1)
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile]{Phân tích Statement - trích từ bảng phân tích cú pháp}
+    \begin{tabular}{l|l|l}
+        \textbf{lookAhead} & \textbf{Production} & \textbf{Action (C/C++)} \\
+        \hline
+        TK\_IDENT & \texttt{<Statement> ::= <AssignSt>} & compileAssignSt();\\
+        KW\_CALL & \texttt{<Statement> ::= <CallSt>} & compileCallSt();\\
+        KW\_BEGIN & \texttt{<Statement> ::= <GroupSt>} & compileGroupSt();\\
+        KW\_IF & \texttt{<Statement> ::= <IfSt>} & compileIfSt();\\
+        KW\_WHILE & \texttt{<Statement> ::= <WhileSt>} & compileWhileSt();\\
+        KW\_FOR & \texttt{<Statement> ::= <ForSt>} & compileForSt();\\
+        \hline
+        SB\_SEMICOLON & \texttt{<Statement> ::= } $\varepsilon$ & break; // Do nothing\\
+        KW\_END & \texttt{<Statement> ::= } $\varepsilon$ & break; // Do nothing\\
+        KW\_ELSE & \texttt{<Statement> ::= } $\varepsilon$ & break; // Do nothing\\
+        \hline
+        Others & \alert{Error} & error(/*...*/);
+    \end{tabular}
+    \captionof*{table}{Predict parse table for Expression}
+    \Large
+    \textbf{$\Rightarrow$ Ta cần phải xử lý như thế nào ?!}
+\end{frame}
+
+\begin{frame}[fragile]{Phân tích Statement - cài đặt}
+\footnotesize
+    \begin{minipage}{0.48\textwidth}
+        \begin{lstlisting}
+void compileStatement(void) {
+    switch (lookAhead->tokenType) {
+    case TK_IDENT:
+        compileAssignSt();
+        break;
+    case KW_CALL:
+        compileCallSt();
+        break;
+    case KW_BEGIN:
+        compileGroupSt();
+        break;
+    case KW_IF:
+        compileIfSt();
+        break;
+    case KW_WHILE:
+        compileWhileSt();
+        break;
+        \end{lstlisting}
+        \end{minipage}
+        \hfill
+        \begin{minipage}{0.48\textwidth}
+        \begin{lstlisting}
+    case KW_FOR:
+        compileForSt();
+        break;
+// EmptySt needs to check FOLLOW tokens
+    case SB_SEMICOLON:
+    case KW_END:
+    case KW_ELSE:
+        break;
+// Error occurs
+    default:
+        error(ERR_INVALIDSTATEMENT, lookAhead->lineNo, lookAhead->colNo);
+        break;
+    }
+}
+        \end{lstlisting}
+    \end{minipage}
+\end{frame}
+
+\begin{frame}[fragile, t]{Xử lý chu trình}
+    \text{Ví dụ: Luật cho \alert{ConstDecls} (<ConstDecls>):} \\
+        \begin{tabular}{r l}
+            11) & \texttt{<ConstDecls> ::= <ConstDecl> <ConstDecls>} \\
+            12) & \texttt{<ConstDecls> ::= } $\varepsilon$
+        \end{tabular}\\
+    \pause
+    \begin{block}{Hướng giải quyết}
+        Có thể dùng đệ quy và tính tập FOLLOW. Tuy nhiên có thể viết ngắn gọn hơn khi biết đây thực chất là một \textbf{chu trình} trong sơ đồ cú pháp.
+    \end{block}
+    \pause
+    \text{$\Rightarrow$ Cách cài đặt:}
+    \begin{lstlisting}
+void compileConstDecls(void) {
+    while (lookAhead->tokenType == TK_IDENT) 
+        compileConstDecl();
+}
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[t]{Phân tích Term và Term2}
+    \text{Ví dụ: Luật cho \alert{Term} và \alert{Term2} (<Term>, <Term2>):} \\
+        \begin{tabular}{r l}
+            83) & \texttt{<Term> ::= <Factor> <Term2>} \\[6pt]
+            84) & \texttt{<Term2> ::= SB\_TIMES <Factor> <Term2>} \\
+            85) & \texttt{<Term2> ::= SB\_SLASH <Factor> <Term2>} \\
+            86) & \texttt{<Term2> ::= } $\varepsilon$
+        \end{tabular}\\
+    \pause
+    Sơ đồ cú pháp cho luật <Term>:
+    \vspace{-2mm}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.7\textwidth]{img/sec2/diagram_term.png}
+    \end{figure}
+    \vspace{-2mm}
+    $\Rightarrow$ Sơ đồ cú pháp như trên là sơ đồ cú pháp kết hợp cho 2 luật <Term> và <Term2>
+    \pause
+    \textbf{$\Rightarrow$ Có 2 hướng xử lý cài đặt: Theo luật BNF và theo Sơ đồ cú pháp}
+\end{frame}
+
+\begin{frame}[fragile]{Phân tích Term và Term2 - xử lý theo luật BNF - cài đặt}
+\scriptsize
+    \begin{minipage}{0.48\textwidth}
+        \begin{lstlisting}
+/* Dich Term */
+void compileTerm(void) { 
+    compileFactor();
+    compileTerm2();
+}
+
+/* Dich Term2 */
+void compileTerm2(void) {
+    switch (lookAhead->tokenType) {
+    case SB_TIMES:
+        eat(SB_TIMES);
+        compileFactor();
+        compileTerm2();
+        break;
+    case SB_SLASH:
+        eat(SB_SLASH);
+        compileFactor();
+        compileTerm2();
+        break;
+// Check the FOLLOW set
+    case SB_PLUS:
+    case SB_MINUS:
+        \end{lstlisting}
+    \end{minipage}
+        \hfill
+    \begin{minipage}{0.48\textwidth}
+        \begin{lstlisting}
+    case KW_TO:
+    case KW_DO:
+    case SB_RPAR:
+    case SB_COMMA:
+    case SB_EQ:
+    case SB_NEQ:
+    case SB_LE:
+    case SB_LT:
+    case SB_GE:
+    case SB_GT:
+    case SB_RSEL:
+    case SB_SEMICOLON:
+    case KW_END:
+    case KW_ELSE:
+    case KW_THEN:
+        break;
+    default:
+        error(ERR_INVALIDTERM, lookAhead->lineNo, lookAhead->colNo);
+    }
+}
+        \end{lstlisting}
+    \end{minipage}
+\end{frame}
+
+\begin{frame}[fragile, t]{Phân tích Term và Term2 - xử lý theo Sơ đồ cú pháp - cài đặt}
+\vspace{-3mm}
+\scriptsize
+    \begin{lstlisting}
+void compileTerm(void) {
+    compileFactor();
+    while(lookAhead->tokenType== SB_TIMES || lookAhead->tokenType == SB_SLASH) {
+        switch (lookAhead->tokenType) {
+        case SB_TIMES:
+            eat(SB_TIMES);
+            compileFactor();
+            break;
+        case SB_SLASH:
+            eat(SB_SLASH);
+            compileFactor();
+            break;
+        } 
+    } 
+}
+    \end{lstlisting}
+    \vspace{-3mm}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.6\textwidth]{img/sec2/diagram_term.png}
+    \end{figure}
+\end{frame}
+
+\begin{frame}[fragile, t]{Phân tích Factor - phân tích luật BNF của Factor}
+    \text{Ví dụ: Luật cho \alert{Factor} (<Factor>):} \\
+        \begin{tabular}{r l}
+            87) & \texttt{<Factor> ::= <UnsignedConstant>} \\
+            88) & \texttt{<Factor> ::= <Variable>} \\
+            89) & \texttt{<Factor> ::= <FunctionApplication>} \\
+            90) & \texttt{<Factor> ::= SB\_LPAR <Expression> SB\_RPAR}
+        \end{tabular}\\
+    \pause
+    \begin{exampleblock}{Phân tích luật cho Factor}
+        \footnotesize
+        \textbf{Ta có:}\\
+        $\text{FIRST(<UnsignedConstant>)} = \{ \text{TK\_NUMBER, TK\_IDENT, TK\_CHAR} \} $\\
+        $\text{FIRST(<Variable>)} = \{ \text{TK\_IDENT} \}$\\
+        $\text{FIRST(<FunctionApplication>)} = \{ \text{TK\_IDENT} \} $\\
+        \textbf{Nhận thấy:}\\
+        $\text{FIRST(<UnsignedConstant>)} \cap \text{FIRST(<FunctionApplication>)} = \{ \text{TK\_IDENT} \} $\\
+        $\text{FIRST(<Variable>)} \cap \text{FIRST(<UnsignedConstant>)} = \{ \text{TK\_IDENT} \} $\\
+        $\text{FIRST(<Variable>)} \cap \text{FIRST(<FunctionApplication>)} = \{ \text{TK\_IDENT} \} $\\    
+        \textbf{\alert{$\Rightarrow$ Phần văn phạm trên vi phạm điều kiện LL(1)}}
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Phân tích Factor - phân tích Sơ đồ cú pháp của Factor}
+    \begin{itemize}
+        \item Sơ đồ cú pháp của Factor:
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.85\textwidth]{img/sec2/diagram_factor.png}
+        \end{figure}
+        \pause
+        \item Do phần văn phạm của Factor \alert{vi phạm điều kiện LL(1)}, nên chúng ta cần phải sắp xếp lại sơ đồ cú pháp, và cài đặt theo sơ đồ cú pháp mới.
+    \end{itemize}
+    \pause
+    \large
+    \textbf{$\Rightarrow$ Từ sơ đồ cú pháp trên, ta cần phải sắp xếp lại như thế nào ?!}
+\end{frame}
+
+\begin{frame}{Phân tích Factor - sau khi sắp xếp lại Sơ đồ cú pháp}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.7\textwidth]{img/sec2/diagram_factor_rearranged.png}
+    \end{figure}  
+    \pause
+    \large
+    \textbf{$\Rightarrow$ Từ sơ đồ cú pháp đã sắp xếp lại, ta cần phải cài đặt như thế nào ?!}
+\end{frame}
+
+\begin{frame}[fragile]{Phân tích Factor - cài đặt}
+    \scriptsize
+        \begin{minipage}{0.48\textwidth}
+            \begin{lstlisting}
+void compileFactor(void) {
+    switch (lookAhead->tokenType) {
+    case TK_NUMBER:
+    case TK_CHAR:
+        compileUnsignedConstant();
+        break;
+    case SB_LPAR:
+        eat(SB_LPAR);
+        compileExpression();
+        eat(SB_RPAR);
+        break;
+            \end{lstlisting}
+            \vspace{-3mm}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.8\textwidth]{img/sec2/diagram_factor_analyze.png}
+            \end{figure}
+            \end{minipage}
+            \hfill
+            \begin{minipage}{0.48\textwidth}
+            \begin{lstlisting}
+    case TK_IDENT:
+        eat(TK_IDENT);
+        switch (lookAhead->tokenType) {
+        case SB_LSEL:
+            compileIndexes();
+            break;
+        case SB_LPAR:
+            compileArguments();
+            break;
+        default:
+            break;
+        }
+        break;
+    default:
+        error(ERR_INVALIDFACTOR, lookAhead->lineNo, lookAhead->colNo);
+        break;
+    }
+}
+        \end{lstlisting}
+    \end{minipage}
+    \begin{tikzpicture}[remember picture, overlay] % Vẽ hình đè lên trang
+        \draw[red, thick] (current page.center) ++(0.6,2.8) rectangle ++(6.3,-4.3);
+        % \draw[red, thick] (current page.center) ++(x,y) rectangle ++(w,h);
+        % Vẽ khung chữ nhật màu đỏ, mỏng
+        % Tính từ tâm trang, theo hệ tọa độ Descate
+        % x, y là tọa độ góc trái - trên của hình chữ nhật
+        % w, h là chiều rộng và chiều cao theo hướng dương của vector chỉ phương của hoành độ và tung độ
+        % Các đơn vị tính theo cm
+    \end{tikzpicture}
+\end{frame}
